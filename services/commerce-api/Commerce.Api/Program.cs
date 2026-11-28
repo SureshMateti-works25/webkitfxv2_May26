@@ -173,22 +173,43 @@ if (!app.Environment.IsDevelopment()
     }
 }
 
-// Production / staging: idempotent grocery aisle rows (Fresh vegetables, Atta, …) — dev seed does not run on Azure.
+// Production / staging: idempotent lookup & optional starter catalog bootstrap on empty DB.
 if (!app.Environment.IsDevelopment()
     && !string.Equals(app.Configuration["Commerce:EnsureGroceryStorefrontAisles"], "false", StringComparison.OrdinalIgnoreCase))
 {
     await using var scope = app.Services.CreateAsyncScope();
     var dbAisles = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
     var aisleLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Commerce.Api.Bootstrap");
+    await CommerceDevDataSeeder.EnsureConfigurableLookupSeedAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureAppTypeLookupSeedAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureProductTypesLookupAndLinkCategoriesParentAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureProductCategoriesLookupTypeAsync(dbAisles);
-    await CommerceDevDataSeeder.EnsureAppTypeLookupSeedAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureDevSareeProductCategoryLookupsAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureProductCategoryLookupParentTypesAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureKalamkariCategoryAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureCafeOrderWorkflowLookupsAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureCafeTableLookupsAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureOrderFulfillmentStatusLookupsAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureGroceryStorefrontAisleLookupsAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureLegacySareeProductTypeAsync(dbAisles);
+
+    if (string.Equals(app.Configuration["Commerce:SeedCatalogIfEmpty"], "true", StringComparison.OrdinalIgnoreCase)
+        && !await dbAisles.Products.AnyAsync())
+    {
+        var mediaRootBootstrap = LocalMediaStorage.ResolveMediaRootPath(
+            app.Environment.ContentRootPath,
+            app.Configuration.GetSection("Media").Get<LocalMediaStorageOptions>()?.RootPath);
+        await CommerceDevDataSeeder.SeedAsync(dbAisles);
+        await CommerceDevDataSeeder.EnsureOperationalSeedAsync(dbAisles);
+        await CommerceDevDataSeeder.EnsureDemoProductCardPricingAsync(dbAisles);
+        await CommerceDevDataSeeder.EnsureDemoProductColorGalleryAsync(dbAisles);
+        await CommerceDevDataSeeder.EnsureStorefrontSponsoredDevSeedAsync(dbAisles);
+        CommerceDevDataSeeder.EnsureSeedHeroMediaBlobExists(mediaRootBootstrap);
+        aisleLogger.LogInformation("Starter saree catalog seeded into empty production database.");
+    }
+
     aisleLogger.LogInformation(
-        "Storefront lookup bootstrap ensured (product types, application_type, grocery aisles).");
+        "Storefront lookup bootstrap ensured (application_type, product_types, categories, fulfillment statuses).");
 }
 
 if (app.Environment.IsDevelopment())

@@ -19,7 +19,5 @@ COPY --from=build /app/publish .
 RUN mkdir -p /app/uploads/media /app/uploads/order-emails
 
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -fsS http://localhost:${PORT:-8080}/health || exit 1
 
 ENTRYPOINT ["dotnet", "Commerce.Api.dll"]
