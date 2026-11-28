@@ -191,7 +191,6 @@ if (!app.Environment.IsDevelopment()
     await CommerceDevDataSeeder.EnsureCafeTableLookupsAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureOrderFulfillmentStatusLookupsAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureGroceryStorefrontAisleLookupsAsync(dbAisles);
-    await CommerceDevDataSeeder.EnsureLegacySareeProductTypeAsync(dbAisles);
 
     if (string.Equals(app.Configuration["Commerce:SeedCatalogIfEmpty"], "true", StringComparison.OrdinalIgnoreCase)
         && !await dbAisles.Products.AnyAsync())
@@ -207,6 +206,8 @@ if (!app.Environment.IsDevelopment()
         CommerceDevDataSeeder.EnsureSeedHeroMediaBlobExists(mediaRootBootstrap);
         aisleLogger.LogInformation("Starter saree catalog seeded into empty production database.");
     }
+
+    await CommerceDevDataSeeder.EnsureLegacySareeProductTypeAsync(dbAisles);
 
     aisleLogger.LogInformation(
         "Storefront lookup bootstrap ensured (application_type, product_types, categories, fulfillment statuses).");
