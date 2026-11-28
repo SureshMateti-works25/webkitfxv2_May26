@@ -11,6 +11,18 @@ namespace Commerce.Api.Features;
 
 public static class MediaEndpoints
 {
+    private const long MaxUploadBytes = 10 * 1024 * 1024; // 10 MB
+
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".gif"
+    };
+
+    private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"
+    };
+
     private static string? PortalUserId(ClaimsPrincipal user) =>
         user.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? user.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub);
@@ -18,14 +30,30 @@ public static class MediaEndpoints
     public static void MapMediaV1(this WebApplication app)
     {
         app.MapPost("/api/v1/media/assets", UploadAsset)
-            .RequireAuthorization()
+            .RequireAuthorization("VendorOrAdmin")
             .WithName("MediaUploadAsset");
 
         app.MapGet("/api/v1/media/assets", ListAssets)
+            .RequireAuthorization("VendorOrAdmin")
             .WithName("MediaListAssets");
 
         app.MapGet("/api/v1/products/{productId}/media", ListProductMedia)
             .WithName("MediaListByProduct");
+    }
+
+    private static bool MatchesImageMagicBytes(ReadOnlySpan<byte> header, string ext)
+    {
+        if (header.Length < 4) return false;
+        return ext.ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" => header[0] == 0xFF && header[1] == 0xD8 && header[2] == 0xFF,
+            ".png" => header[0] == 0x89 && header[1] == 0x50 && header[2] == 0x4E && header[3] == 0x47,
+            ".gif" => header[0] == (byte)'G' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'8',
+            ".webp" => header.Length >= 12
+                       && header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
+                       && header[8] == (byte)'W' && header[9] == (byte)'E' && header[10] == (byte)'B' && header[11] == (byte)'P',
+            _ => false
+        };
     }
 
     private static async Task<IResult> UploadAsset(
@@ -80,30 +108,6 @@ public static class MediaEndpoints
             return Results.BadRequest(new { error = "productId is required when skuId is set." });
         }
 
-        if (string.IsNullOrWhiteSpace(productIdRaw))
-        {
-            if (!http.User.IsInRole("admin") && !http.User.IsInRole("vendor"))
-            {
-                await audit.RecordAsync(
-                    AuditActions.MediaUpload,
-                    "failure",
-                    tenantId,
-                    actorId,
-                    "media_asset",
-                    null,
-                    new { reason = "tenant_upload_requires_vendor_or_admin" },
-                    http,
-                    ct);
-                return Results.Json(
-                    new
-                    {
-                        error =
-                            "Uploading a standalone image requires a vendor or admin account. Shoppers cannot upload files."
-                    },
-                    statusCode: StatusCodes.Status403Forbidden);
-            }
-        }
-
         var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
         if (file is null || file.Length == 0)
         {
@@ -118,6 +122,38 @@ public static class MediaEndpoints
                 http,
                 ct);
             return Results.BadRequest(new { error = "file field required" });
+        }
+
+        if (file.Length > MaxUploadBytes)
+        {
+            await audit.RecordAsync(
+                AuditActions.MediaUpload,
+                "failure",
+                tenantId,
+                actorId,
+                "media_asset",
+                null,
+                new { reason = "file_too_large", bytes = file.Length },
+                http,
+                ct);
+            return Results.BadRequest(new { error = "File exceeds the 10 MB maximum upload size." });
+        }
+
+        var ext = Path.GetExtension(file.FileName ?? "").Trim();
+        var mime = (file.ContentType ?? "").Split(';')[0].Trim();
+        if (!AllowedExtensions.Contains(ext) || (!string.IsNullOrEmpty(mime) && !AllowedMimeTypes.Contains(mime)))
+        {
+            await audit.RecordAsync(
+                AuditActions.MediaUpload,
+                "failure",
+                tenantId,
+                actorId,
+                "media_asset",
+                null,
+                new { reason = "unsupported_media_type", ext, mime },
+                http,
+                ct);
+            return Results.BadRequest(new { error = "Only JPEG, PNG, WebP, and GIF images are allowed." });
         }
 
         string? pid = null;
@@ -144,21 +180,10 @@ public static class MediaEndpoints
 
             var uid = PortalUserId(http.User);
             if (string.IsNullOrEmpty(uid))
-            {
-                await audit.RecordAsync(
-                    AuditActions.MediaUpload,
-                    "failure",
-                    tenantId,
-                    actorId,
-                    "media_asset",
-                    null,
-                    new { reason = "missing_user_id" },
-                    http,
-                    ct);
                 return Results.Unauthorized();
-            }
 
-            if (!http.User.IsInRole("vendor"))
+            var isAdmin = http.User.IsInRole("admin");
+            if (!isAdmin && (!http.User.IsInRole("vendor") || !string.Equals(trackedProduct.VendorPortalUserId, uid, StringComparison.Ordinal)))
             {
                 await audit.RecordAsync(
                     AuditActions.MediaUpload,
@@ -167,40 +192,18 @@ public static class MediaEndpoints
                     actorId,
                     "media_asset",
                     null,
-                    new { reason = "not_vendor" },
+                    new { reason = "not_product_owner" },
                     http,
                     ct);
                 return Results.Json(
-                    new { error = "Only vendor accounts can attach images to a product." },
+                    new { error = "You can only add images to products owned by your vendor account." },
                     statusCode: StatusCodes.Status403Forbidden);
-            }
-
-            if (trackedProduct.VendorPortalUserId != uid)
-            {
-                if (!string.IsNullOrEmpty(trackedProduct.VendorPortalUserId))
-                {
-                    await audit.RecordAsync(
-                        AuditActions.MediaUpload,
-                        "failure",
-                        tenantId,
-                        actorId,
-                        "media_asset",
-                        null,
-                        new { reason = "not_product_owner" },
-                        http,
-                        ct);
-                    return Results.Json(
-                        new { error = "You can only add images to products you created (your vendor account)." },
-                        statusCode: StatusCodes.Status403Forbidden);
-                }
-
-                trackedProduct.VendorPortalUserId = uid;
             }
 
             if (skuIdNorm is not null)
             {
                 var skuOk = await db.Skus.AsNoTracking()
-                    .AnyAsync(s => s.Id == skuIdNorm && s.ProductId == pid, ct);
+                    .AnyAsync(s => s.Id == skuIdNorm && s.ProductId == pid && s.TenantId == tenantId, ct);
                 if (!skuOk)
                 {
                     await audit.RecordAsync(
@@ -218,8 +221,29 @@ public static class MediaEndpoints
             }
         }
 
-        await using var stream = file.OpenReadStream();
-        var stored = await storage.SaveAsync(tenantId, file.FileName, file.ContentType, stream, ct);
+        await using var uploadStream = new MemoryStream((int)Math.Min(file.Length, MaxUploadBytes));
+        await file.CopyToAsync(uploadStream, ct);
+        uploadStream.Position = 0;
+
+        var header = new byte[Math.Min(16, (int)uploadStream.Length)];
+        _ = await uploadStream.ReadAsync(header, ct);
+        if (!MatchesImageMagicBytes(header, ext))
+        {
+            await audit.RecordAsync(
+                AuditActions.MediaUpload,
+                "failure",
+                tenantId,
+                actorId,
+                "media_asset",
+                null,
+                new { reason = "magic_bytes_mismatch", ext },
+                http,
+                ct);
+            return Results.BadRequest(new { error = "Uploaded file content does not match a supported image format." });
+        }
+
+        uploadStream.Position = 0;
+        var stored = await storage.SaveAsync(tenantId, file.FileName ?? $"upload{ext}", file.ContentType, uploadStream, ct);
 
         var entity = new MediaAsset
         {
@@ -250,7 +274,6 @@ public static class MediaEndpoints
                 Locale = null
             });
 
-            // PLP / vendor card thumbnail: prefer explicit hero roles; otherwise first linked image.
             if (trackedProduct is not null)
             {
                 var heroish = r.Equals("front", StringComparison.OrdinalIgnoreCase)

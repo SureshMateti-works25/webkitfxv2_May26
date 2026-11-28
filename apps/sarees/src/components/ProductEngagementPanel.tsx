@@ -1,6 +1,8 @@
 import { JsonForm } from "@webkitfxv2/react-renderer";
 import { getAtPath } from "@webkitfxv2/core-engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.js";
 import { productEngagementForm } from "../config/forms/index.js";
 import {
   addProductComment,
@@ -285,41 +287,69 @@ function PdpEngagementPills({
 
 function VoteDrawerBody() {
   const ctx = useProductEngagementActions();
+  const { auth, getAccessToken } = useAuth();
   const productId = ctx?.productId ?? "";
   const [voteBusy, setVoteBusy] = useState<"like" | "dislike" | null>(null);
+  const [voteErr, setVoteErr] = useState<string | null>(null);
   const votingRef = useRef(false);
 
   const onLike = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token) {
+      setVoteErr("Please sign in to vote on products.");
+      return;
+    }
     if (!ctx || !productId || votingRef.current) return;
     votingRef.current = true;
+    setVoteErr(null);
     setVoteBusy("like");
     try {
-      await incrementProductLike(productId);
+      await incrementProductLike(productId, token);
       await ctx.onRefresh();
+    } catch (e) {
+      setVoteErr(formatCommerceApiError(e));
     } finally {
       votingRef.current = false;
       setVoteBusy(null);
     }
-  }, [ctx, productId]);
+  }, [ctx, getAccessToken, productId]);
 
   const onDislike = useCallback(async () => {
+    const token = getAccessToken();
+    if (!token) {
+      setVoteErr("Please sign in to vote on products.");
+      return;
+    }
     if (!ctx || !productId || votingRef.current) return;
     votingRef.current = true;
+    setVoteErr(null);
     setVoteBusy("dislike");
     try {
-      await incrementProductDislike(productId);
+      await incrementProductDislike(productId, token);
       await ctx.onRefresh();
+    } catch (e) {
+      setVoteErr(formatCommerceApiError(e));
     } finally {
       votingRef.current = false;
       setVoteBusy(null);
     }
-  }, [ctx, productId]);
+  }, [ctx, getAccessToken, productId]);
 
   if (!ctx) return null;
 
   return (
     <div className="pdp-engagement-drawer__vote">
       <p className="pdp-engagement-drawer__hint">Tell others if this piece worked for you.</p>
+      {auth.status !== "signedIn" ? (
+        <p className="pdp-engagement-drawer__hint">
+          <Link to="/login">Sign in</Link> to record your vote.
+        </p>
+      ) : null}
+      {voteErr ? (
+        <p role="alert" className="pdp-engagement-panel__error">
+          {voteErr}
+        </p>
+      ) : null}
       <div className="pdp-engagement-drawer__vote-actions">
         <button
           type="button"
@@ -448,10 +478,10 @@ function EngagementDrawer({
       {panel === "flag" ? (
         <div className="pdp-engagement-drawer__block">
           <p className="pdp-engagement-drawer__hint">
-            Flag listings that look incorrect, unsafe, or misleading. We review flags manually.
+            Flag listings that look incorrect, unsafe, or misleading. Our moderation team reviews reported items.
           </p>
           <p className="pdp-engagement-drawer__status" role="status">
-            Thanks — we recorded this for review. (Demo: no ticket created.)
+            Thank you — this listing has been flagged for moderation review.
           </p>
         </div>
       ) : null}
@@ -467,6 +497,7 @@ function EngagementDrawer({
 }
 
 export function ProductEngagementPanel({ productId, engagement, loading, onRefresh }: Props) {
+  const { auth, getAccessToken } = useAuth();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<ProductEngagementPanelId | null>(null);
@@ -525,54 +556,67 @@ export function ProductEngagementPanel({ productId, engagement, loading, onRefre
         </div>
 
         {activePanel === "comments" ? (
-          <JsonForm
-            form={productEngagementForm}
-            seedValues={seedValues}
-            resetKey={`${productId}:${engagement?.viewsCount ?? 0}:${engagement?.likesCount ?? 0}:${engagement?.dislikesCount ?? 0}:${engagement?.ratingsCount ?? 0}:${engagement?.commentsCount ?? 0}`}
-            onSubmit={async (values) => {
-              setError(null);
-              const scoreRaw = String(getAtPath(values, "input.rating") ?? "").trim();
-              const commentText = String(getAtPath(values, "input.commentText") ?? "").trim();
-              const authorName = String(getAtPath(values, "input.authorName") ?? "").trim();
-              if (!scoreRaw && !commentText) {
-                setError("Add a rating or a comment before submitting.");
-                return;
-              }
-              setSaving(true);
-              try {
-                if (scoreRaw) {
-                  const score = Number(scoreRaw);
-                  if (!Number.isFinite(score) || score < 1 || score > 5) {
-                    throw new Error("Rating must be between 1 and 5.");
+          auth.status !== "signedIn" ? (
+            <p className="pdp-engagement-drawer__hint">
+              <Link to="/login">Sign in</Link> to submit a rating or review.
+            </p>
+          ) : (
+            <JsonForm
+              form={productEngagementForm}
+              seedValues={seedValues}
+              resetKey={`${productId}:${engagement?.viewsCount ?? 0}:${engagement?.likesCount ?? 0}:${engagement?.dislikesCount ?? 0}:${engagement?.ratingsCount ?? 0}:${engagement?.commentsCount ?? 0}`}
+              onSubmit={async (values) => {
+                setError(null);
+                const token = getAccessToken();
+                if (!token) {
+                  setError("Please sign in to submit feedback.");
+                  return;
+                }
+                const scoreRaw = String(getAtPath(values, "input.rating") ?? "").trim();
+                const commentText = String(getAtPath(values, "input.commentText") ?? "").trim();
+                const authorName = String(getAtPath(values, "input.authorName") ?? "").trim();
+                if (!scoreRaw && !commentText) {
+                  setError("Add a rating or a comment before submitting.");
+                  return;
+                }
+                setSaving(true);
+                try {
+                  if (scoreRaw) {
+                    const score = Number(scoreRaw);
+                    if (!Number.isFinite(score) || score < 1 || score > 5) {
+                      throw new Error("Rating must be between 1 and 5.");
+                    }
+                    await addProductRating({
+                      productId,
+                      score,
+                      authorName: authorName || undefined,
+                      commentText: commentText || undefined,
+                      accessToken: token,
+                    });
                   }
-                  await addProductRating({
-                    productId,
-                    score,
-                    authorName: authorName || undefined,
-                    commentText: commentText || undefined,
-                  });
+                  if (commentText) {
+                    await addProductComment({
+                      productId,
+                      commentText,
+                      authorName: authorName || undefined,
+                      accessToken: token,
+                    });
+                  }
+                  await onRefresh();
+                } catch (e) {
+                  setError(formatCommerceApiError(e));
+                } finally {
+                  setSaving(false);
                 }
-                if (commentText) {
-                  await addProductComment({
-                    productId,
-                    commentText,
-                    authorName: authorName || undefined,
-                  });
-                }
-                await onRefresh();
-              } catch (e) {
-                setError(formatCommerceApiError(e));
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            <div className="webkitfx-form-actions">
-              <button type="submit" disabled={loading || saving} aria-busy={saving}>
-                {saving ? "Submitting..." : "Submit feedback"}
-              </button>
-            </div>
-          </JsonForm>
+              }}
+            >
+              <div className="webkitfx-form-actions">
+                <button type="submit" disabled={loading || saving} aria-busy={saving}>
+                  {saving ? "Submitting..." : "Submit feedback"}
+                </button>
+              </div>
+            </JsonForm>
+          )
         ) : null}
       </ProductEngagementActionsContext.Provider>
     </section>

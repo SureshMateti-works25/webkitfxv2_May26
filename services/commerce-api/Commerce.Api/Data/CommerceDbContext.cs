@@ -219,6 +219,7 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
             e.Property(x => x.Role).HasMaxLength(32).IsRequired();
             e.Property(x => x.ProfileJson);
             e.Property(x => x.LoginDisabled).HasDefaultValue(false);
+            e.Property(x => x.PasswordResetTokenHash).HasMaxLength(128);
             e.HasIndex(x => new { x.TenantId, x.NormalizedEmail }).IsUnique();
         });
 
@@ -371,8 +372,10 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
             e.Property(x => x.PaymentMethod).HasMaxLength(64).IsRequired();
             e.Property(x => x.PaymentStatus).HasMaxLength(32).IsRequired();
             e.Property(x => x.Currency).HasMaxLength(8).IsRequired();
+            e.Property(x => x.IdempotencyKey).HasMaxLength(128);
             e.HasIndex(x => new { x.TenantId, x.PlacedAt });
             e.HasIndex(x => new { x.TenantId, x.ShopperPortalUserId, x.PlacedAt });
+            e.HasIndex(x => new { x.TenantId, x.IdempotencyKey }).IsUnique().HasFilter("\"IdempotencyKey\" IS NOT NULL");
         });
 
         modelBuilder.Entity<StorefrontOrderLine>(e =>

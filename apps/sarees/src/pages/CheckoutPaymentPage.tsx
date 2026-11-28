@@ -18,6 +18,11 @@ export function CheckoutPaymentPage() {
   const navigate = useNavigate();
   const draft = readCheckoutDraft();
   const [method, setMethod] = useState<CheckoutDraft["paymentMethod"]>(draft?.paymentMethod ?? "mock_upi");
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `idem_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,8 +48,9 @@ export function CheckoutPaymentPage() {
       const order = await placeStorefrontOrder({
         draft: nextDraft,
         lines,
-        paymentStatus: "captured",
+        paymentStatus: "pending",
         accessToken: getAccessToken(),
+        idempotencyKey,
       });
       clearCart();
       clearCheckoutDraft();
@@ -65,7 +71,7 @@ export function CheckoutPaymentPage() {
       <header className="cart-page__header">
         <h1>Payment</h1>
         <p className="cart-page__lede">
-          Mock checkout — no real charge. Admin and vendor inboxes receive order emails in dev.
+          Confirm your order and select a payment option. Your order confirmation will be available immediately.
         </p>
       </header>
 

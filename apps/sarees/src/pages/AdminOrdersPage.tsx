@@ -34,9 +34,10 @@ export function AdminOrdersPage() {
     }
   }, [getAccessToken, selectedId]);
 
+  const signedInRole = auth.status === "signedIn" ? auth.role : "";
   useEffect(() => {
-    if (auth.status === "signedIn" && auth.role === "admin") void load();
-  }, [auth.status, auth.role, load]);
+    if (signedInRole === "admin") void load();
+  }, [signedInRole, load]);
 
   if (auth.status !== "signedIn" || auth.role !== "admin") {
     return <Navigate to="/login" replace />;

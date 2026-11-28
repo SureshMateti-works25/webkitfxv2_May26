@@ -15,9 +15,10 @@ export function OrdersPage() {
       ? String(getAtPath(auth.payload, "email") ?? getAtPath(auth.payload, "shopperEmail") ?? "")
       : "";
 
+  const signedInRole = auth.status === "signedIn" ? auth.role : "";
   useEffect(() => {
     const token = getAccessToken();
-    if (auth.status !== "signedIn" || auth.role !== "shopper" || !token) {
+    if (signedInRole !== "shopper" || !token) {
       setOrders([]);
       return;
     }
@@ -37,7 +38,7 @@ export function OrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [auth.status, auth.role, getAccessToken]);
+  }, [signedInRole, getAccessToken]);
 
   return (
     <div className="checkout-page cart-page">

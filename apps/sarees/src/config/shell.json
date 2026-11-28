@@ -2,7 +2,7 @@
   "app": {
     "name": "Nistta",
     "applicationTypeLabel": "Sarees",
-    "tagline": "Sarees today — groceries & gas tomorrow. One account, many storefronts."
+    "tagline": "Curated handloom, silk & designer sarees from verified weavers and boutiques."
   },
   "brand": {
     "logoAlt": "NISTTA",
@@ -234,15 +234,15 @@
     "/legal/terms": [{ "label": "Home", "path": "/" }, { "label": "Terms", "path": null }]
   },
   "footer": {
-    "blurb": "Multi-vertical commerce (sarees, groceries, LPG) — configuration-driven UI.",
+    "blurb": "Curated Indian handloom, bridal silk, and contemporary sarees with GST-ready billing.",
     "contact": {
       "label": "Contact",
-      "email": "hello@nistta.example",
+      "email": "support@nistta.com",
       "hours": "Mon–Sat, 9:00–18:00 IST"
     },
     "support": {
       "label": "Support",
-      "phone": "+91 1800-000-0000",
+      "phone": "+91 78160 58810",
       "linkLabel": "Help centre",
       "linkPath": "/support"
     },
@@ -257,7 +257,7 @@
     "sections": [
       {
         "type": "strap",
-        "message": "Available · Need help? Chat on WhatsApp · 100% quality-checked dispatch"
+        "message": "Handpicked weaves · Need help? Chat on WhatsApp · 100% quality-checked dispatch"
       },
       {
         "type": "hero",
@@ -265,8 +265,8 @@
         "eyebrow": "Curated collections",
         "kicker": "Handloom, silk & party wear",
         "title": "Discover sarees",
-        "subtitle": "Browse GST-linked vendors, save to cart, and checkout with the same calm layout as leading storefront landings — copy and sections stay in this JSON file.",
-        "trustLine": "Secure guest browse · Vendor onboarding · One account for future verticals",
+        "subtitle": "Browse verified weaver & boutique catalogues, save favourites, and check out seamlessly with GST-compliant invoicing.",
+        "trustLine": "Guest & member checkout · Verified GST vendors · Pan-India dispatch",
         "actions": [
           { "label": "Login", "path": "/login", "variant": "primary" },
           { "label": "Cart", "path": "/cart", "variant": "secondary" },
@@ -276,19 +276,19 @@
       },
       {
         "type": "highlights",
-        "title": "Built for scale",
+        "title": "Why shop with Nistta",
         "items": [
           {
-            "title": "Configuration-first",
-            "body": "Forms, validation, and layout live in JSON consumed by @webkitfxv2/core-engine."
+            "title": "Authentic weaves",
+            "body": "Direct partnerships with regional weavers and GST-verified saree boutiques."
           },
           {
-            "title": "Roadmap",
-            "body": "Same shell supports groceries and gas-cylinder distribution — swap form packs per vertical."
+            "title": "Detailed galleries",
+            "body": "Inspect pallu, border, drape, and shade variants before adding to your bag."
           },
           {
-            "title": "Guests welcome",
-            "body": "Browse and checkout flows can start as guest; upgrade to a full profile anytime."
+            "title": "Concierge support",
+            "body": "Instant WhatsApp styling assistance and end-to-end order tracking."
           }
         ]
       }
@@ -297,9 +297,9 @@
   "screens": {
     "login": {
       "title": "Login",
-      "ribbon": "Trusted supplier & shopper portal · Configuration-driven screens (demo)",
+      "ribbon": "Verified supplier & shopper portal · Secure checkout & GST-compliant invoicing",
       "cardTitle": "Welcome back",
-      "lede": "Sign in with the verified email and password for your account. Your role (shopper or vendor) is determined from that account — not chosen here.",
+      "lede": "Sign in with your verified email and password. Your account role (shopper, vendor, or admin) is loaded automatically.",
       "guestCta": "Continue as guest",
       "submitMember": "Login",
       "signupLinks": [
@@ -307,61 +307,61 @@
         { "label": "New shopper profile", "path": "/signup/shopper" }
       ],
       "enterprise": {
-        "eyebrow": "Enterprise retail · India",
-        "headline": "Run sarees today, groceries and LPG tomorrow on one rails",
-        "intro": "Operators are consolidating storefronts, dark stores, and route logistics onto unified order and identity stacks. Nistta is built as configuration-first commerce so you can swap vertical packs without rewriting screens — ideal when categories expand from high-touch apparel to repeat grocery baskets and regulated cylinder fulfilment.",
-        "trendsTitle": "What the market expects now",
+        "eyebrow": "Enterprise saree commerce · India",
+        "headline": "Authentic handloom and designer sarees, built for scale",
+        "intro": "Nistta unifies curated boutique storefronts, verified weaver onboarding, SKU-level colour galleries, and real-time order fulfilment on a single enterprise commerce platform.",
+        "trendsTitle": "Built for modern saree retail",
         "trends": [
           {
-            "title": "Omnichannel truth, not slides",
-            "body": "Buyers research on mobile, pay with UPI, and expect the same profile whether they checkout as a guest or sign in later. Your stack should treat identity and consent as shared services."
+            "title": "Omnichannel buyer journey",
+            "body": "Shoppers discover weaves on mobile, inspect pallu and drape angles by colour SKU, consult on WhatsApp, and track orders end to end."
           },
           {
-            "title": "Quick commerce discipline",
-            "body": "SLA-driven fulfilment windows, cut-offs, and exception handling are table stakes. JSON-driven forms let you tune capture fields per city or hub without redeploying the host app."
+            "title": "Structured vendor operations",
+            "body": "Sellers manage SKUs, multi-angle photography, inventory positions, festive offers, and order dispatch from a dedicated workspace."
           },
           {
-            "title": "Trust & verification",
-            "body": "GST-linked vendors, KYC-light shoppers, and auditable contact roles reduce chargebacks and failed deliveries — capture them once at onboarding, re-use everywhere."
+            "title": "Trust & GST compliance",
+            "body": "GST-linked vendor onboarding, verified billing details, and auditable fulfilment trails ensure confidence for B2C and B2B buyers."
           }
         ],
         "metrics": [
-          { "label": "Repeat purchase lift", "value": "9–15%" },
-          { "label": "Support cost drop", "value": "18–24%" },
-          { "label": "Time-to-launch new vertical", "value": "days, not months" }
+          { "label": "Verified dispatch", "value": "100%" },
+          { "label": "GST-ready billing", "value": "Every order" },
+          { "label": "Dedicated concierge", "value": "WhatsApp & Web" }
         ],
-        "footerNote": "Roadmap: plug grocery catalogues and LPG subscription cycles into the same shell — business rules stay in JSON packs per vertical."
+        "footerNote": "Trusted marketplace infrastructure for heritage handlooms, bridal silks, and contemporary collections."
       }
     },
     "vendorSignup": {
       "title": "Vendor registration",
-      "lede": "Create portal credentials first (login name + password), then business, GST, address, and contact rows — those credentials are what you will use on Sign in.",
+      "lede": "Create portal credentials first (login email + password), then business, GST, address, and contact details.",
       "submitLabel": "Submit vendor application"
     },
     "shopperSignup": {
       "title": "Shopper profile",
-      "lede": "Set portal login name and password, then profile and delivery details — reuse them on Sign in.",
+      "lede": "Set your portal email and password, along with delivery details for faster checkout.",
       "submitLabel": "Save profile"
     },
     "settings": {
       "title": "Settings",
-      "body": "Preference screens will be driven by JSON packs per vertical (sarees, groceries, LPG) — wire forms here the same way as signup."
+      "body": "Manage your storefront communication and notification preferences."
     },
     "support": {
       "title": "Help centre",
-      "body": "Support content and ticketing will load from your operations JSON — no hardcoded FAQs in the app bundle."
+      "body": "Get help with sizing, drape guidance, order tracking, GST invoices, and returns."
     },
     "legalPrivacy": {
-      "title": "Privacy",
-      "body": "Privacy policy text will be supplied as markdown or HTML from configuration per tenant."
+      "title": "Privacy policy",
+      "body": "How Nistta collects, protects, and uses customer and vendor information."
     },
     "legalTerms": {
       "title": "Terms of use",
-      "body": "Terms will be versioned in configuration alongside rollout of groceries and LPG modules."
+      "body": "Terms governing purchases, vendor listings, shipping, and returns on Nistta Sarees."
     },
     "cart": {
       "title": "Your cart",
-      "body": "Items stay on this device until checkout is connected to your commerce API. Quantities update below.",
+      "body": "Review your selected sarees below. Signed-in shopper carts sync automatically across sessions.",
       "emptyHint": "Browse the catalogue and use Add to cart on a product page.",
       "lineQtyLabel": "Qty",
       "removeLineLabel": "Remove",
@@ -371,36 +371,36 @@
     },
     "accountProfile": {
       "title": "Your profile",
-      "body": "You are signed in with the account below. Details combine your registration data and the last successful sign-in."
+      "body": "Your active account details and verified registration information."
     },
     "favourites": {
       "title": "Favourites",
-      "body": "Saved items and lists will appear here once the catalogue pack is wired."
+      "body": "Your shortlisted sarees saved for quick comparison and checkout."
     },
     "orders": {
       "title": "Orders",
-      "body": "Order history and tracking will load from your commerce services — this route is a placeholder."
+      "body": "Track your orders and view fulfilment updates."
     },
     "communication": {
       "title": "Communication",
-      "body": "Messages, alerts, and announcements will be driven from your notifications configuration — placeholder for now."
+      "body": "Manage email and WhatsApp notification preferences."
     },
     "search": {
       "title": "Search catalogue",
-      "body": "Use one or many filters to find products. Filters are configuration-driven and can be extended without changing this page component.",
+      "body": "Filter sarees by name, SKU, vendor, fabric, category, discount, or collection.",
       "noResults": "No products matched the selected filters."
     },
     "adminVendors": {
       "title": "Vendors",
-      "body": "Vendor master and lifecycle management screens are configuration-driven placeholders."
+      "body": "Review and manage registered vendor accounts."
     },
     "adminShoppers": {
       "title": "Shoppers",
-      "body": "Shopper directory and lifecycle screens are configuration-driven placeholders."
+      "body": "Review and manage registered shopper accounts."
     },
     "adminOrders": {
       "title": "Orders",
-      "body": "Order operations, workflows, and exception handling screens are configuration-driven placeholders."
+      "body": "Monitor storefront orders, vendor fulfilment progress, and settlement totals."
     }
   }
 }

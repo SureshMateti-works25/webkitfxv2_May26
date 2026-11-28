@@ -33,9 +33,10 @@ export function VendorSignupPage() {
           const v = values as Record<string, unknown>;
           const email = String(getAtPath(v, "credentials.loginName") ?? "").trim();
           const password = String(getAtPath(v, "credentials.password") ?? "");
+          const { credentials: _creds, ...safeProfile } = v;
           setSubmitting(true);
           try {
-            const auth = await registerAccount({ email, password, role: "vendor", profile: v });
+            const auth = await registerAccount({ email, password, role: "vendor", profile: safeProfile });
             const role = "vendor" as const;
             const session = {
               accessToken: auth.accessToken,
@@ -44,7 +45,7 @@ export function VendorSignupPage() {
               email: auth.email,
               rememberMe: true,
             };
-            signInMember({ ...v, session }, { accessToken: auth.accessToken, role });
+            signInMember({ ...safeProfile, session }, { accessToken: auth.accessToken, role });
             navigate("/vendor/products", { state: { notice: "vendor-submitted" } });
           } catch (e) {
             setError(formatCommerceApiError(e));

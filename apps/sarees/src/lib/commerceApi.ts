@@ -88,16 +88,47 @@ export async function changePassword(accessToken: string, currentPassword: strin
   }
 }
 
-export async function forgotPassword(email: string, newPassword: string): Promise<void> {
+export async function requestForgotPasswordCode(email: string): Promise<{ message: string }> {
+  const res = await fetch(`${BASE}/api/v1/auth/password/forgot/request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json", "X-Tenant-Id": DEFAULT_COMMERCE_TENANT_ID },
+    body: JSON.stringify({ email }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return { message: data.message ?? "Verification code sent if the account exists." };
+}
+
+export async function forgotPassword(email: string, resetToken: string, newPassword: string): Promise<void> {
   const res = await fetch(`${BASE}/api/v1/auth/password/forgot`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ email, newPassword }),
+    headers: { "Content-Type": "application/json", Accept: "application/json", "X-Tenant-Id": DEFAULT_COMMERCE_TENANT_ID },
+    body: JSON.stringify({ email, resetToken, newPassword }),
   });
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(data.error || `HTTP ${res.status}`);
   }
+}
+
+export async function getAuthMe(accessToken: string): Promise<{
+  userId: string;
+  email: string;
+  role: string;
+  tenantId: string;
+  profile?: Record<string, unknown> | null;
+} | null> {
+  const res = await fetch(`${BASE}/api/v1/auth/me`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as {
+    userId: string;
+    email: string;
+    role: string;
+    tenantId: string;
+    profile?: Record<string, unknown> | null;
+  };
 }
 
 export function getCommerceApiBase(): string {
@@ -521,13 +552,19 @@ export type CatalogProductsPage = {
 export type ListCatalogProductsParams = {
   page?: number;
   pageSize?: number;
-  /** published_desc (default), trending, price_desc, … */
+  /** published_desc (default), trending, price_desc, price_asc, title_asc */
   sort?: string;
   categoryId?: string;
+  category?: string;
   includeSubtree?: boolean;
   /** Exact product slug (PDP fetch). */
   slug?: string;
   q?: string;
+  sku?: string;
+  vendor?: string;
+  fabricType?: string;
+  discount?: string;
+  collection?: string;
 };
 
 function optionalMinorField(row: Record<string, unknown>, camel: string, pascal: string): number | null {
@@ -922,6 +959,7 @@ export async function getProductEngagement(productId: string): Promise<ProductEn
   });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
   const raw = (await res.json()) as Record<string, unknown>;
+  const recentRaw = raw.recentComments ?? raw.RecentComments;
   return {
     viewsCount: Number(raw.viewsCount ?? raw.ViewsCount ?? 0),
     likesCount: Number(raw.likesCount ?? raw.LikesCount ?? 0),
@@ -929,8 +967,8 @@ export async function getProductEngagement(productId: string): Promise<ProductEn
     ratingsCount: Number(raw.ratingsCount ?? raw.RatingsCount ?? 0),
     averageRating: Number(raw.averageRating ?? raw.AverageRating ?? 0),
     commentsCount: Number(raw.commentsCount ?? raw.CommentsCount ?? 0),
-    recentComments: Array.isArray(raw.recentComments ?? raw.RecentComments)
-      ? (raw.recentComments ?? raw.RecentComments).map((c: unknown) => {
+    recentComments: Array.isArray(recentRaw)
+      ? recentRaw.map((c: unknown) => {
           const o = c as Record<string, unknown>;
           return {
             id: String(o.id ?? o.Id ?? ""),
@@ -951,18 +989,24 @@ export async function trackProductView(productId: string): Promise<void> {
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
 }
 
-export async function incrementProductLike(productId: string): Promise<void> {
+export async function incrementProductLike(productId: string, accessToken?: string | null): Promise<void> {
+  const headers: HeadersInit = accessToken
+    ? commerceAuthorizedHeaders(accessToken)
+    : commerceTenantHeaders();
   const res = await fetch(`${BASE}/api/v1/catalog/products/${encodeURIComponent(productId.trim())}/like`, {
     method: "POST",
-    headers: commerceTenantHeaders(),
+    headers,
   });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
 }
 
-export async function incrementProductDislike(productId: string): Promise<void> {
+export async function incrementProductDislike(productId: string, accessToken?: string | null): Promise<void> {
+  const headers: HeadersInit = accessToken
+    ? commerceAuthorizedHeaders(accessToken)
+    : commerceTenantHeaders();
   const res = await fetch(`${BASE}/api/v1/catalog/products/${encodeURIComponent(productId.trim())}/dislike`, {
     method: "POST",
-    headers: commerceTenantHeaders(),
+    headers,
   });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
 }
@@ -972,12 +1016,16 @@ export async function addProductRating(params: {
   score: number;
   authorName?: string;
   commentText?: string;
+  accessToken?: string | null;
 }): Promise<void> {
+  const headers: HeadersInit = params.accessToken
+    ? commerceAuthorizedHeaders(params.accessToken)
+    : { ...commerceTenantHeaders(), "Content-Type": "application/json" };
   const res = await fetch(
     `${BASE}/api/v1/catalog/products/${encodeURIComponent(params.productId.trim())}/ratings`,
     {
       method: "POST",
-      headers: { ...commerceTenantHeaders(), "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         score: params.score,
         authorName: params.authorName?.trim() || undefined,
@@ -992,12 +1040,16 @@ export async function addProductComment(params: {
   productId: string;
   commentText: string;
   authorName?: string;
+  accessToken?: string | null;
 }): Promise<void> {
+  const headers: HeadersInit = params.accessToken
+    ? commerceAuthorizedHeaders(params.accessToken)
+    : { ...commerceTenantHeaders(), "Content-Type": "application/json" };
   const res = await fetch(
     `${BASE}/api/v1/catalog/products/${encodeURIComponent(params.productId.trim())}/comments`,
     {
       method: "POST",
-      headers: { ...commerceTenantHeaders(), "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify({
         commentText: params.commentText.trim(),
         authorName: params.authorName?.trim() || undefined,
@@ -1005,6 +1057,75 @@ export async function addProductComment(params: {
     }
   );
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+}
+
+export type ServerCartLineDto = {
+  lineId: string;
+  productId: string;
+  slug: string;
+  titleDisplay: string;
+  skuId: string | null;
+  skuCode: string | null;
+  quantity: number;
+  unitPriceMinor: number | null;
+  currency: string | null;
+  heroStorageKey: string | null;
+  vendorCode: string | null;
+};
+
+export async function getServerCart(accessToken: string): Promise<ServerCartLineDto[]> {
+  const res = await fetch(`${BASE}/api/v1/cart`, {
+    cache: "no-store",
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const raw = (await res.json()) as { lines?: ServerCartLineDto[] };
+  return Array.isArray(raw.lines) ? raw.lines : [];
+}
+
+export async function upsertServerCartLine(
+  accessToken: string,
+  body: { productId: string; skuId?: string | null; quantity: number }
+): Promise<ServerCartLineDto[]> {
+  const res = await fetch(`${BASE}/api/v1/cart/lines`, {
+    method: "POST",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const raw = (await res.json()) as { lines?: ServerCartLineDto[] };
+  return Array.isArray(raw.lines) ? raw.lines : [];
+}
+
+export async function setServerCartLineQuantity(
+  accessToken: string,
+  lineId: string,
+  quantity: number
+): Promise<ServerCartLineDto[]> {
+  const res = await fetch(`${BASE}/api/v1/cart/lines/${encodeURIComponent(lineId)}`, {
+    method: "PATCH",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify({ quantity }),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const raw = (await res.json()) as { lines?: ServerCartLineDto[] };
+  return Array.isArray(raw.lines) ? raw.lines : [];
+}
+
+export async function removeServerCartLine(accessToken: string, lineId: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/v1/cart/lines/${encodeURIComponent(lineId)}`, {
+    method: "DELETE",
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok && res.status !== 204) throw new Error(await readCommerceErrorMessage(res));
+}
+
+export async function clearServerCart(accessToken: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/v1/cart`, {
+    method: "DELETE",
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok && res.status !== 204) throw new Error(await readCommerceErrorMessage(res));
 }
 
 export async function listCatalogProducts(params?: ListCatalogProductsParams): Promise<CatalogProductsPage> {
@@ -1015,9 +1136,15 @@ export async function listCatalogProducts(params?: ListCatalogProductsParams): P
   if (params?.pageSize != null) qs.set("pageSize", String(params.pageSize));
   if (params?.sort?.trim()) qs.set("sort", params.sort.trim());
   if (params?.categoryId?.trim()) qs.set("categoryId", params.categoryId.trim());
+  if (params?.category?.trim()) qs.set("category", params.category.trim());
   if (params?.includeSubtree) qs.set("includeSubtree", "true");
   if (params?.slug?.trim()) qs.set("slug", params.slug.trim());
   if (params?.q?.trim()) qs.set("q", params.q.trim());
+  if (params?.sku?.trim()) qs.set("sku", params.sku.trim());
+  if (params?.vendor?.trim()) qs.set("vendor", params.vendor.trim());
+  if (params?.fabricType?.trim()) qs.set("fabricType", params.fabricType.trim());
+  if (params?.discount?.trim()) qs.set("discount", params.discount.trim());
+  if (params?.collection?.trim()) qs.set("collection", params.collection.trim());
   const res = await fetch(`${BASE}/api/v1/catalog/products?${qs}`, {
     cache: "no-store",
     headers: commerceTenantHeaders(),

@@ -4,9 +4,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useAuth } from "../auth/AuthContext.js";
+import {
+  clearServerCart,
+  getServerCart,
+  removeServerCartLine,
+  setServerCartLineQuantity,
+  upsertServerCartLine,
+  type ServerCartLineDto,
+} from "../lib/commerceApi.js";
 
 const STORAGE_KEY = "sarees.storefront.cart.v1";
 const MAX_LINES = 60;
@@ -53,6 +63,22 @@ function normalizeLine(raw: unknown): CartLine | null {
   };
 }
 
+function fromServerDtos(dtos: ServerCartLineDto[]): CartLine[] {
+  return dtos.map((d) => ({
+    lineId: d.lineId,
+    productId: d.productId,
+    slug: d.slug,
+    titleDisplay: d.titleDisplay,
+    skuId: d.skuId ?? null,
+    skuCode: d.skuCode ?? null,
+    quantity: d.quantity,
+    unitPriceMinor: d.unitPriceMinor ?? null,
+    currency: d.currency ?? null,
+    heroStorageKey: d.heroStorageKey ?? null,
+    vendorCode: d.vendorCode ?? null,
+  }));
+}
+
 function readLines(): CartLine[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -85,7 +111,12 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { auth, getAccessToken } = useAuth();
   const [lines, setLines] = useState<CartLine[]>(() => readLines());
+  const syncedTokenRef = useRef<string | null>(null);
+
+  const isShopperSignedIn = auth.status === "signedIn" && auth.role === "shopper";
+  const shopperToken = isShopperSignedIn ? getAccessToken() : null;
 
   useEffect(() => {
     writeLines(lines);
@@ -100,40 +131,108 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  // Hydrate and merge guest cart when signed in as shopper.
+  useEffect(() => {
+    if (!shopperToken) {
+      syncedTokenRef.current = null;
+      return;
+    }
+    if (syncedTokenRef.current === shopperToken) return;
+    syncedTokenRef.current = shopperToken;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const localGuestLines = readLines().filter((l) => l.lineId.startsWith("ln_"));
+        if (localGuestLines.length > 0) {
+          for (const gl of localGuestLines) {
+            await upsertServerCartLine(shopperToken, {
+              productId: gl.productId,
+              skuId: gl.skuId,
+              quantity: gl.quantity,
+            }).catch(() => undefined);
+          }
+        }
+        const serverDtos = await getServerCart(shopperToken);
+        if (!cancelled) {
+          setLines(fromServerDtos(serverDtos));
+        }
+      } catch {
+        /* keep local lines if API is offline */
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shopperToken]);
+
   const totalQuantity = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);
 
-  const addOrMergeLine = useCallback((input: Omit<CartLine, "lineId">) => {
-    setLines((prev) => {
-      const skuKey = input.skuCode?.trim() || "";
-      const idx = prev.findIndex(
-        (l) =>
-          l.productId === input.productId &&
-          (l.skuCode?.trim() || "") === skuKey &&
-          (l.skuId ?? "") === (input.skuId ?? "")
-      );
-      if (idx >= 0) {
-        const next = [...prev];
-        const merged = { ...next[idx]!, quantity: Math.min(999, next[idx]!.quantity + input.quantity) };
-        next[idx] = merged;
-        return next;
+  const addOrMergeLine = useCallback(
+    (input: Omit<CartLine, "lineId">) => {
+      setLines((prev) => {
+        const skuKey = input.skuCode?.trim() || "";
+        const idx = prev.findIndex(
+          (l) =>
+            l.productId === input.productId &&
+            (l.skuCode?.trim() || "") === skuKey &&
+            (l.skuId ?? "") === (input.skuId ?? "")
+        );
+        if (idx >= 0) {
+          const next = [...prev];
+          const merged = { ...next[idx]!, quantity: Math.min(999, next[idx]!.quantity + input.quantity) };
+          next[idx] = merged;
+          return next;
+        }
+        return [...prev, { ...input, lineId: newLineId() }];
+      });
+
+      if (shopperToken) {
+        void upsertServerCartLine(shopperToken, {
+          productId: input.productId,
+          skuId: input.skuId,
+          quantity: input.quantity,
+        })
+          .then((dtos) => setLines(fromServerDtos(dtos)))
+          .catch(() => undefined);
       }
-      return [...prev, { ...input, lineId: newLineId() }];
-    });
-  }, []);
+    },
+    [shopperToken]
+  );
 
-  const setLineQuantity = useCallback((lineId: string, quantity: number) => {
-    const q = Math.max(0, Math.min(999, Math.floor(quantity)));
-    setLines((prev) => {
-      if (q <= 0) return prev.filter((l) => l.lineId !== lineId);
-      return prev.map((l) => (l.lineId === lineId ? { ...l, quantity: q } : l));
-    });
-  }, []);
+  const setLineQuantity = useCallback(
+    (lineId: string, quantity: number) => {
+      const q = Math.max(0, Math.min(999, Math.floor(quantity)));
+      setLines((prev) => {
+        if (q <= 0) return prev.filter((l) => l.lineId !== lineId);
+        return prev.map((l) => (l.lineId === lineId ? { ...l, quantity: q } : l));
+      });
+      if (shopperToken && !lineId.startsWith("ln_")) {
+        void setServerCartLineQuantity(shopperToken, lineId, q)
+          .then((dtos) => setLines(fromServerDtos(dtos)))
+          .catch(() => undefined);
+      }
+    },
+    [shopperToken]
+  );
 
-  const removeLine = useCallback((lineId: string) => {
-    setLines((prev) => prev.filter((l) => l.lineId !== lineId));
-  }, []);
+  const removeLine = useCallback(
+    (lineId: string) => {
+      setLines((prev) => prev.filter((l) => l.lineId !== lineId));
+      if (shopperToken && !lineId.startsWith("ln_")) {
+        void removeServerCartLine(shopperToken, lineId).catch(() => undefined);
+      }
+    },
+    [shopperToken]
+  );
 
-  const clearCart = useCallback(() => setLines([]), []);
+  const clearCart = useCallback(() => {
+    setLines([]);
+    if (shopperToken) {
+      void clearServerCart(shopperToken).catch(() => undefined);
+    }
+  }, [shopperToken]);
 
   const value = useMemo(
     () => ({ lines, totalQuantity, addOrMergeLine, setLineQuantity, removeLine, clearCart }),

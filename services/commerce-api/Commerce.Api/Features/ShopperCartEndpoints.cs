@@ -70,13 +70,18 @@ public static class ShopperCartEndpoints
 
         var qty = Math.Clamp(body.Quantity <= 0 ? 1 : body.Quantity, 1, 999);
         var skuId = string.IsNullOrWhiteSpace(body.SkuId) ? null : body.SkuId.Trim();
-        if (skuId is not null
-            && !await db.Skus.AnyAsync(
-                s => s.TenantId == tenantId && s.ProductId == productId && s.Id == skuId && s.Status == "active",
-                ct))
+        Sku? sku = null;
+        if (skuId is not null)
         {
-            return Results.BadRequest(new { error = "Invalid skuId for this product." });
+            sku = await db.Skus.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    s => s.TenantId == tenantId && s.ProductId == productId && s.Id == skuId && s.Status == "active",
+                    ct);
+            if (sku is null)
+                return Results.BadRequest(new { error = "Invalid skuId for this product." });
         }
+
+        var (authoritativePriceMinor, authoritativeCurrency) = CatalogPricingResolver.ResolveAuthoritativePrice(product, sku);
 
         var cart = await GetOrCreateCartAsync(db, tenantId, userId, ct);
         var existing = await db.ShopperCartLines
@@ -92,8 +97,8 @@ public static class ShopperCartEndpoints
                 ProductId = productId,
                 SkuId = skuId,
                 Quantity = qty,
-                UnitPriceMinor = body.UnitPriceMinor,
-                Currency = TrimOrNull(body.Currency, 8),
+                UnitPriceMinor = authoritativePriceMinor,
+                Currency = authoritativeCurrency,
                 PackLabel = TrimOrNull(body.PackLabel, 128),
                 PackUnitType = TrimOrNull(body.PackUnitType, 32),
                 PackQuantity = body.PackQuantity,
@@ -103,8 +108,8 @@ public static class ShopperCartEndpoints
         else
         {
             existing.Quantity = Math.Min(999, existing.Quantity + qty);
-            if (body.UnitPriceMinor.HasValue) existing.UnitPriceMinor = body.UnitPriceMinor;
-            if (body.Currency is not null) existing.Currency = TrimOrNull(body.Currency, 8);
+            existing.UnitPriceMinor = authoritativePriceMinor;
+            existing.Currency = authoritativeCurrency;
             if (body.PackLabel is not null) existing.PackLabel = TrimOrNull(body.PackLabel, 128);
             if (body.PackUnitType is not null) existing.PackUnitType = TrimOrNull(body.PackUnitType, 32);
             if (body.PackQuantity.HasValue) existing.PackQuantity = body.PackQuantity;
@@ -400,6 +405,8 @@ public static class ShopperCartEndpoints
             if (!products.TryGetValue(row.ProductId, out var product)) continue;
             skus.TryGetValue(row.SkuId ?? "", out var sku);
             var skuCode = sku?.SkuCode;
+            var (authoritativePriceMinor, authoritativeCurrency) = CatalogPricingResolver.ResolveAuthoritativePrice(product, sku);
+            var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(product.CommerceJson, product.VendorPortalUserId);
             dtos.Add(new CartLineDto(
                 row.Id,
                 row.ProductId,
@@ -408,10 +415,10 @@ public static class ShopperCartEndpoints
                 row.SkuId,
                 skuCode,
                 row.Quantity,
-                row.UnitPriceMinor ?? product.MinPriceMinor,
-                row.Currency ?? product.Currency,
+                authoritativePriceMinor,
+                authoritativeCurrency,
                 product.HeroStorageKey,
-                product.VendorPortalUserId,
+                vendorCode,
                 row.PackLabel,
                 row.PackUnitType,
                 row.PackQuantity,

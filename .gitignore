@@ -15,3 +15,6 @@ coverage
 uploads/
 artifacts/commerce-migrate/
 artifacts/commerce-migrate/latest-path.txt
+.vercel
+.env.local
+.env.*.local

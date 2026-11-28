@@ -16,7 +16,8 @@ import { OrdersPage } from "./pages/OrdersPage.js";
 import { OrderTrackingPage } from "./pages/OrderTrackingPage.js";
 import { VendorOrdersPage } from "./pages/VendorOrdersPage.js";
 import { AdminOrdersPage } from "./pages/AdminOrdersPage.js";
-import { DocStubPage } from "./pages/DocStubPage.js";
+import { FavouritesPage } from "./pages/FavouritesPage.js";
+import { StoreInfoPage } from "./pages/StoreInfoPage.js";
 import { ProfilePage } from "./pages/ProfilePage.js";
 import { VendorProductsPage } from "./pages/VendorProductsPage.js";
 import { CategoryBrowsePage } from "./pages/CategoryBrowsePage.js";
@@ -54,8 +55,8 @@ export function App() {
               <Route path="/account/change-password" element={<ChangePasswordPage />} />
               <Route path="/signup/vendor" element={<VendorSignupPage />} />
               <Route path="/signup/shopper" element={<ShopperSignupPage />} />
-              <Route path="/settings" element={<DocStubPage />} />
-              <Route path="/settings/notifications" element={<DocStubPage />} />
+              <Route path="/settings" element={<StoreInfoPage />} />
+              <Route path="/settings/notifications" element={<StoreInfoPage />} />
               <Route path="/account/profile" element={<ProfilePage />} />
               <Route path="/vendor/products" element={<VendorProductsPage />} />
               <Route path="/vendor/products/:productId/storefront" element={<VendorProductStorefrontPage />} />
@@ -65,15 +66,15 @@ export function App() {
               <Route path="/admin/vendors" element={<AdminPortalUsersPage directory="vendors" />} />
               <Route path="/admin/shoppers" element={<AdminPortalUsersPage directory="shoppers" />} />
               <Route path="/admin/orders" element={<AdminOrdersPage />} />
-              <Route path="/favourites" element={<DocStubPage />} />
+              <Route path="/favourites" element={<FavouritesPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/orders/track" element={<OrderTrackingPage />} />
               <Route path="/orders/track/:orderId" element={<OrderTrackingPage />} />
               <Route path="/vendor/orders" element={<VendorOrdersPage />} />
-              <Route path="/communication" element={<DocStubPage />} />
-              <Route path="/support" element={<DocStubPage />} />
-              <Route path="/legal/privacy" element={<DocStubPage />} />
-              <Route path="/legal/terms" element={<DocStubPage />} />
+              <Route path="/communication" element={<StoreInfoPage />} />
+              <Route path="/support" element={<StoreInfoPage />} />
+              <Route path="/legal/privacy" element={<StoreInfoPage />} />
+              <Route path="/legal/terms" element={<StoreInfoPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

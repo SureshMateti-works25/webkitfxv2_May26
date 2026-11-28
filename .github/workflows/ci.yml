@@ -1,0 +1,31 @@
+name: CI Quality Gates
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  frontend_and_packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx tsc -p apps/sarees/tsconfig.json --noEmit
+      - run: npm run build:sarees
+
+  backend_api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet restore services/commerce-api/Commerce.Api/Commerce.Api.csproj
+      - run: dotnet build services/commerce-api/Commerce.Api/Commerce.Api.csproj -c Release --no-restore

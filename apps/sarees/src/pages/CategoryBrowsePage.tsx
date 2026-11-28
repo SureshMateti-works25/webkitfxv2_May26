@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CatalogGridProductCard } from "../components/CatalogGridProductCard.js";
 import {
   formatCommerceApiError,
@@ -8,6 +8,8 @@ import {
   type CatalogCategoryRow,
   type CatalogProductCard,
 } from "../lib/commerceApi.js";
+
+const PAGE_SIZE = 24;
 
 function displayTitleFromSlug(slug: string): string {
   return slug
@@ -19,10 +21,15 @@ function displayTitleFromSlug(slug: string): string {
 
 export function CategoryBrowsePage() {
   const { categorySlug } = useParams<{ categorySlug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const slug = categorySlug ? decodeURIComponent(categorySlug) : "";
+
+  const page = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+  const sort = searchParams.get("sort") ?? "published_desc";
 
   const [categories, setCategories] = useState<CatalogCategoryRow[] | null>(null);
   const [products, setProducts] = useState<CatalogProductCard[] | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,19 +57,23 @@ export function CategoryBrowsePage() {
     const cat = slug ? categories.find((c) => c.slug === slug) : null;
     if (!cat) {
       setProducts([]);
+      setTotalCount(0);
       return;
     }
     let cancelled = false;
     (async () => {
       try {
-        const page = await listCatalogProducts({
+        const res = await listCatalogProducts({
           categoryId: cat.id,
           includeSubtree: true,
-          page: 1,
-          pageSize: 48,
-          sort: "published_desc",
+          page,
+          pageSize: PAGE_SIZE,
+          sort,
         });
-        if (!cancelled) setProducts(page.items);
+        if (!cancelled) {
+          setProducts(res.items);
+          setTotalCount(res.totalCount);
+        }
       } catch (e) {
         if (!cancelled) setError(formatCommerceApiError(e));
       }
@@ -70,10 +81,11 @@ export function CategoryBrowsePage() {
     return () => {
       cancelled = true;
     };
-  }, [categories, slug]);
+  }, [categories, page, slug, sort]);
 
   const cat = slug && categories ? categories.find((c) => c.slug === slug) : undefined;
   const categoryTitle = cat?.label?.trim() || displayTitleFromSlug(slug);
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
   if (!slug) {
     return (
@@ -111,9 +123,29 @@ export function CategoryBrowsePage() {
         <span aria-hidden="true"> / </span>
         <span>{categoryTitle}</span>
       </nav>
-      <header className="browse-page__header">
-        <h1 className="browse-page__title">{categoryTitle}</h1>
-        <p className="browse-page__lede">Sarees in this category and subcategories.</p>
+      <header className="browse-page__header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
+        <div>
+          <h1 className="browse-page__title">{categoryTitle}</h1>
+          <p className="browse-page__lede">Curated sarees in this category and subcategories.</p>
+        </div>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: "0.5rem" }}>
+          <span>Sort</span>
+          <select
+            value={sort}
+            onChange={(e) => {
+              const next = new URLSearchParams(searchParams);
+              next.set("sort", e.target.value);
+              next.set("page", "1");
+              setSearchParams(next);
+            }}
+          >
+            <option value="published_desc">Newest arrivals</option>
+            <option value="trending">Featured / Premium</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="title_asc">Title: A–Z</option>
+          </select>
+        </label>
       </header>
 
       {products === null ? (
@@ -121,13 +153,44 @@ export function CategoryBrowsePage() {
       ) : products.length === 0 ? (
         <p className="browse-page__empty">No products in this category yet.</p>
       ) : (
-        <ul className="browse-product-grid">
-          {products.map((p) => (
-            <li key={p.id} className="browse-product-grid__cell">
-              <CatalogGridProductCard product={p} skin="storefront" />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="browse-product-grid">
+            {products.map((p) => (
+              <li key={p.id} className="browse-product-grid__cell">
+                <CatalogGridProductCard product={p} skin="storefront" />
+              </li>
+            ))}
+          </ul>
+          {totalPages > 1 ? (
+            <nav aria-label="Category pagination" style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "1rem", marginTop: "1.5rem" }}>
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.set("page", String(page - 1));
+                  setSearchParams(next);
+                }}
+              >
+                Previous
+              </button>
+              <span>
+                Page {page} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams);
+                  next.set("page", String(page + 1));
+                  setSearchParams(next);
+                }}
+              >
+                Next
+              </button>
+            </nav>
+          ) : null}
+        </>
       )}
     </div>
   );

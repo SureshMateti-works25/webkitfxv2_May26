@@ -10,12 +10,20 @@ using Commerce.Api.Orders;
 using Commerce.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.StaticFiles;
+using System.Threading.RateLimiting;
 using Npgsql;
 using WebkitFx.Platform;
 using WebkitFx.Platform.Media;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var portEnv = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(portEnv) && int.TryParse(portEnv, out var railwayPort))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{railwayPort}");
+}
 
 builder.Services.Configure<LocalMediaStorageOptions>(builder.Configuration.GetSection("Media"));
 
@@ -25,9 +33,37 @@ builder.Services.AddScoped<AuditLogWriter>();
 builder.Services.AddExceptionHandler<EfCoreExceptionHandler>();
 builder.Services.AddWebkitFxPlatform();
 
-var commerceConnectionString = builder.Configuration.GetConnectionString("Commerce")
-    ?? throw new InvalidOperationException(
-        "Connection string 'Commerce' is missing. Use appsettings, User Secrets, or env ConnectionStrings__Commerce.");
+static string ResolvePostgresConnectionString(IConfiguration configuration)
+{
+    var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
+    var configured = configuration.GetConnectionString("Commerce");
+    var useDatabaseUrl = !string.IsNullOrWhiteSpace(databaseUrl)
+        && (string.IsNullOrWhiteSpace(configured)
+            || configured.Contains("localhost", StringComparison.OrdinalIgnoreCase)
+            || configured.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase));
+
+    if (useDatabaseUrl && Uri.TryCreate(databaseUrl, UriKind.Absolute, out var uri)
+        && (uri.Scheme == "postgres" || uri.Scheme == "postgresql"))
+    {
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var csb = new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = uri.AbsolutePath.TrimStart('/'),
+            Username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : "",
+            Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "",
+            SslMode = SslMode.Prefer
+        };
+        return csb.ConnectionString;
+    }
+
+    return configured
+        ?? throw new InvalidOperationException(
+            "Connection string 'Commerce' is missing. Use appsettings, User Secrets, DATABASE_URL, or env ConnectionStrings__Commerce.");
+}
+
+var commerceConnectionString = ResolvePostgresConnectionString(builder.Configuration);
 
 if (!builder.Environment.IsDevelopment())
 {
@@ -37,12 +73,36 @@ if (!builder.Environment.IsDevelopment())
     {
         throw new InvalidOperationException(
             "Commerce API is not configured for this environment: ConnectionStrings__Commerce still points to localhost. "
-            + "In Azure Portal → your App Service → Environment variables, add ConnectionStrings__Commerce with your PostgreSQL "
-            + "connection string (Host=… from Azure Database for PostgreSQL or your server), save, and restart the app.");
+            + "Set DATABASE_URL (Railway PostgreSQL) or ConnectionStrings__Commerce, save, and restart the app.");
+    }
+
+    const string devSigningKey = "local-dev-only-change-in-production-use-64chars-min-secret-key-webkitfx-2026";
+    var signingKey = builder.Configuration["Jwt:SigningKey"];
+    if (string.Equals(signingKey, devSigningKey, StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Production startup blocked: Jwt:SigningKey is still set to the local-dev default. Configure Jwt__SigningKey with a strong random secret.");
     }
 }
 
 builder.Services.AddDbContext<CommerceDbContext>(options => { options.UseNpgsql(commerceConnectionString); });
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("auth-tight", opt =>
+    {
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.PermitLimit = 20;
+        opt.QueueLimit = 0;
+    });
+    options.AddFixedWindowLimiter("engagement-limit", opt =>
+    {
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.PermitLimit = 60;
+        opt.QueueLimit = 0;
+    });
+});
 
 builder.Services.AddCommerceJwtAuthentication(builder.Configuration);
 
@@ -258,6 +318,7 @@ app.UseWebkitFxPlatform();
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 app.UseCors();
+app.UseRateLimiter();
 
 // Public blobs must be reachable without JWT (storefront + Vite `/media` proxy). Register before auth.
 var mediaOpts = app.Configuration.GetSection("Media").Get<LocalMediaStorageOptions>() ?? new LocalMediaStorageOptions();
@@ -428,6 +489,6 @@ app.MapPost("/api/v1/tenants", async (
         ct);
 
     return Results.Created($"/api/v1/tenants/{Uri.EscapeDataString(body.Id)}", body);
-}).RequireAuthorization().WithName("CreateTenant");
+}).RequireAuthorization("Admin").WithName("CreateTenant");
 
 app.Run();

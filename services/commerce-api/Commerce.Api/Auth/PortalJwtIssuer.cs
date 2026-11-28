@@ -12,7 +12,8 @@ public sealed class PortalJwtIssuer(IOptions<JwtOptions> jwtOptions)
         string userId,
         string email,
         string role,
-        TimeSpan lifetime)
+        TimeSpan lifetime,
+        string? tenantId = null)
     {
         var opt = jwtOptions.Value;
         var keyBytes = Encoding.UTF8.GetBytes(opt.SigningKey);
@@ -26,6 +27,8 @@ public sealed class PortalJwtIssuer(IOptions<JwtOptions> jwtOptions)
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             new(ClaimTypes.Role, role)
         };
+        if (!string.IsNullOrWhiteSpace(tenantId))
+            claims.Add(new("tid", tenantId.Trim()));
 
         var token = new JwtSecurityToken(
             issuer: opt.Issuer,

@@ -2,13 +2,11 @@ import {
   CATALOG_PRODUCT_TYPE_ID,
   commerceTenantHeaders,
   DEFAULT_COMMERCE_TENANT_ID,
+  getCommerceApiBase,
 } from "./commerceApi.js";
 import type { CartLine } from "../cart/CartContext.js";
 
-const BASE =
-  (import.meta.env.VITE_COMMERCE_API_URL as string | undefined)?.trim().replace(/\/$/, "") ||
-  (import.meta.env.VITE_CATALOG_API_URL as string | undefined)?.trim().replace(/\/$/, "") ||
-  (import.meta.env.DEV ? "http://localhost:5055" : "http://localhost:5055");
+const BASE = getCommerceApiBase();
 
 export type ShippingAddress = {
   line1: string;
@@ -96,16 +94,18 @@ export function clearCheckoutDraft(): void {
 export async function placeStorefrontOrder(params: {
   draft: CheckoutDraft;
   lines: CartLine[];
-  paymentStatus: "captured" | "failed";
+  paymentStatus: "captured" | "failed" | "pending";
   accessToken?: string | null;
+  idempotencyKey?: string;
 }): Promise<StorefrontOrder> {
-  const headers: HeadersInit = {
-    ...commerceTenantHeaders(),
+  const headers: Record<string, string> = {
+    ...(commerceTenantHeaders() as Record<string, string>),
     "Content-Type": "application/json",
     Accept: "application/json",
     "X-Tenant-Id": DEFAULT_COMMERCE_TENANT_ID,
   };
   if (params.accessToken) headers["Authorization"] = `Bearer ${params.accessToken}`;
+  if (params.idempotencyKey) headers["Idempotency-Key"] = params.idempotencyKey;
 
   const body = {
     shopperEmail: params.draft.shopperEmail.trim(),

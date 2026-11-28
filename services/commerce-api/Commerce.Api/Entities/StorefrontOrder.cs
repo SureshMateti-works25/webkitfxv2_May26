@@ -23,6 +23,7 @@ public sealed class StorefrontOrder
     public required string PaymentStatus { get; set; }
     public long TotalMinor { get; set; }
     public required string Currency { get; set; }
+    public string? IdempotencyKey { get; set; }
     public DateTimeOffset PlacedAt { get; set; }
     public ICollection<StorefrontOrderLine> Lines { get; set; } = new List<StorefrontOrderLine>();
 }

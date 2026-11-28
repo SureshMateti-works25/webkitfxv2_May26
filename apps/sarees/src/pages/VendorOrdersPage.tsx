@@ -39,9 +39,10 @@ export function VendorOrdersPage() {
     }
   }, [getAccessToken, selectedId]);
 
+  const signedInRole = auth.status === "signedIn" ? auth.role : "";
   useEffect(() => {
-    if (auth.status === "signedIn" && auth.role === "vendor") void load();
-  }, [auth.status, auth.role, load]);
+    if (signedInRole === "vendor") void load();
+  }, [signedInRole, load]);
 
   if (auth.status !== "signedIn" || auth.role !== "vendor") {
     return <Navigate to="/login" replace />;

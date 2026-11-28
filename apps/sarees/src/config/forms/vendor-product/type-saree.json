@@ -8,11 +8,17 @@
     "children": [
       {
         "type": "region",
-        "name": "Additional (product-type specific)",
+        "name": "Weave, fabric & craft details",
         "children": [
           { "type": "field", "fieldId": "fabric" },
+          { "type": "field", "fieldId": "weaveCraft" },
+          { "type": "field", "fieldId": "zariType" },
+          { "type": "field", "fieldId": "borderPallu" },
           { "type": "field", "fieldId": "lengthMeters" },
-          { "type": "field", "fieldId": "blouseIncluded" }
+          { "type": "field", "fieldId": "blouseIncluded" },
+          { "type": "field", "fieldId": "blouseLengthMeters" },
+          { "type": "field", "fieldId": "craftMark" },
+          { "type": "field", "fieldId": "careInstructions" }
         ]
       }
     ]
@@ -22,12 +28,56 @@
       "binding": "commerce.typeAttributes.fabric",
       "widget": "text",
       "label": "Fabric / weave",
+      "props": { "placeholder": "e.g. Pure Mulberry Silk, Handloom Cotton" },
+      "default": ""
+    },
+    "weaveCraft": {
+      "binding": "commerce.typeAttributes.weaveCraft",
+      "widget": "select",
+      "label": "Weave / origin craft",
+      "props": {
+        "options": [
+          { "value": "", "label": "—" },
+          { "value": "kanchipuram", "label": "Kanchipuram" },
+          { "value": "banarasi", "label": "Banarasi" },
+          { "value": "chanderi", "label": "Chanderi" },
+          { "value": "pochampally", "label": "Pochampally Ikat" },
+          { "value": "patola", "label": "Patola" },
+          { "value": "tussar", "label": "Tussar" },
+          { "value": "jamdani", "label": "Jamdani" },
+          { "value": "kalamkari", "label": "Kalamkari" },
+          { "value": "organza", "label": "Organza / Designer" }
+        ]
+      },
+      "default": ""
+    },
+    "zariType": {
+      "binding": "commerce.typeAttributes.zariType",
+      "widget": "select",
+      "label": "Zari type",
+      "props": {
+        "options": [
+          { "value": "", "label": "—" },
+          { "value": "pure_zari", "label": "Pure gold/silver zari" },
+          { "value": "tested_zari", "label": "Tested zari" },
+          { "value": "resham", "label": "Resham / thread work" },
+          { "value": "none", "label": "No zari" }
+        ]
+      },
+      "default": ""
+    },
+    "borderPallu": {
+      "binding": "commerce.typeAttributes.borderPallu",
+      "widget": "text",
+      "label": "Border & pallu style",
+      "props": { "placeholder": "e.g. Korvai temple border with rich brocade pallu" },
       "default": ""
     },
     "lengthMeters": {
       "binding": "commerce.typeAttributes.lengthMeters",
       "widget": "text",
-      "label": "Length (m)",
+      "label": "Saree length (m)",
+      "props": { "placeholder": "5.5" },
       "default": ""
     },
     "blouseIncluded": {
@@ -37,8 +87,42 @@
       "props": {
         "options": [
           { "value": "", "label": "—" },
-          { "value": "yes", "label": "Yes" },
+          { "value": "yes", "label": "Yes (unstitched)" },
           { "value": "no", "label": "No" }
+        ]
+      },
+      "default": ""
+    },
+    "blouseLengthMeters": {
+      "binding": "commerce.typeAttributes.blouseLengthMeters",
+      "widget": "text",
+      "label": "Blouse piece length (m)",
+      "props": { "placeholder": "0.8" },
+      "default": ""
+    },
+    "craftMark": {
+      "binding": "commerce.typeAttributes.craftMark",
+      "widget": "select",
+      "label": "Authenticity mark",
+      "props": {
+        "options": [
+          { "value": "", "label": "—" },
+          { "value": "silk_mark", "label": "Silk Mark certified" },
+          { "value": "handloom_mark", "label": "Handloom Mark" },
+          { "value": "craftmark", "label": "Craftmark" }
+        ]
+      },
+      "default": ""
+    },
+    "careInstructions": {
+      "binding": "commerce.typeAttributes.careInstructions",
+      "widget": "select",
+      "label": "Wash & care",
+      "props": {
+        "options": [
+          { "value": "", "label": "—" },
+          { "value": "dry_clean", "label": "Dry clean only" },
+          { "value": "gentle_hand_wash", "label": "Gentle cold hand wash" }
         ]
       },
       "default": ""

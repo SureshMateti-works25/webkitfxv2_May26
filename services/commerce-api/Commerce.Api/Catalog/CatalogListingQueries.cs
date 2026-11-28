@@ -74,7 +74,12 @@ public static class CatalogListingQueries
         DateTimeOffset? now,
         string? slug = null,
         HashSet<string>? verticalProductTypeIds = null,
-        string? excludeProductTypeId = null)
+        string? excludeProductTypeId = null,
+        string? skuFilter = null,
+        string? vendorFilter = null,
+        string? fabricTypeFilter = null,
+        string? collectionTerm = null,
+        string? discountFilter = null)
     {
         var q = db.Products.AsNoTracking().Where(p => p.TenantId == tenantId && p.Status == "active");
 
@@ -110,6 +115,64 @@ public static class CatalogListingQueries
                     && (c.ActiveFrom == null || c.ActiveFrom <= activeFrom)
                     && (c.ActiveTo == null || c.ActiveTo >= activeFrom))
                 select p;
+        }
+
+        if (!string.IsNullOrWhiteSpace(collectionTerm))
+        {
+            var cPattern = $"%{EscapeLikePattern(collectionTerm.Trim())}%";
+            var activeAt = now ?? DateTimeOffset.UtcNow;
+            q = from p in q
+                where db.CollectionItems.Any(ci =>
+                    ci.ProductId == p.Id
+                    && db.Collections.Any(c =>
+                        c.Id == ci.CollectionId
+                        && c.TenantId == tenantId
+                        && (c.ActiveFrom == null || c.ActiveFrom <= activeAt)
+                        && (c.ActiveTo == null || c.ActiveTo >= activeAt)
+                        && (EF.Functions.ILike(c.Slug, cPattern) || EF.Functions.ILike(c.Title, cPattern))))
+                select p;
+        }
+
+        if (!string.IsNullOrWhiteSpace(skuFilter))
+        {
+            var skuPattern = $"%{EscapeLikePattern(skuFilter.Trim())}%";
+            q = from p in q
+                where db.Skus.Any(s =>
+                    s.TenantId == tenantId
+                    && s.ProductId == p.Id
+                    && s.Status == "active"
+                    && EF.Functions.ILike(s.SkuCode, skuPattern))
+                select p;
+        }
+
+        if (!string.IsNullOrWhiteSpace(vendorFilter))
+        {
+            var vPattern = $"%{EscapeLikePattern(vendorFilter.Trim())}%";
+            q = q.Where(p =>
+                (p.VendorPortalUserId != null && EF.Functions.ILike(p.VendorPortalUserId, vPattern))
+                || (p.CommerceJson != null && EF.Functions.ILike(p.CommerceJson, vPattern)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(fabricTypeFilter))
+        {
+            var fPattern = $"%{EscapeLikePattern(fabricTypeFilter.Trim())}%";
+            q = q.Where(p =>
+                EF.Functions.ILike(p.TitleDisplay, fPattern)
+                || (p.SearchText != null && EF.Functions.ILike(p.SearchText, fPattern))
+                || (p.CommerceJson != null && EF.Functions.ILike(p.CommerceJson, fPattern)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(discountFilter))
+        {
+            var d = discountFilter.Trim().ToLowerInvariant();
+            if (d == "none")
+            {
+                q = q.Where(p => p.CommerceJson == null || !EF.Functions.ILike(p.CommerceJson, "%\"offerType\":\"%") || EF.Functions.ILike(p.CommerceJson, "%\"offerType\":\"none\"%"));
+            }
+            else if (d is "upto10" or "10to25" or "25plus")
+            {
+                q = q.Where(p => p.CommerceJson != null && !EF.Functions.ILike(p.CommerceJson, "%\"offerType\":\"none\"%") && (EF.Functions.ILike(p.CommerceJson, "%\"offerType\":\"%") || EF.Functions.ILike(p.CommerceJson, "%\"listPriceMinor\":%")));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(search))

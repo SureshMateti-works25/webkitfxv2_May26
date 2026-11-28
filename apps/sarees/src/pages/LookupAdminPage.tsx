@@ -184,7 +184,7 @@ export function LookupAdminPage() {
 
   const triggerSaveAndAddAnother = useCallback(() => {
     saveAnotherRef.current = true;
-    document.getElementById(ADD_ENTRY_FORM_ID)?.requestSubmit();
+    (document.getElementById(ADD_ENTRY_FORM_ID) as HTMLFormElement | null)?.requestSubmit();
   }, []);
 
   const typeDef = useMemo(() => (selectedDto ? commerceLookupTypeToTypeDef(selectedDto) : null), [selectedDto]);

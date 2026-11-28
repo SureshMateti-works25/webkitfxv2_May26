@@ -42,6 +42,26 @@ public static class StorefrontCheckoutEndpoints
         if (tenantFail is not null) return tenantFail;
         var tenantId = req.ResolveTenantId(tenantContext)!;
 
+        var idempotencyKey = req.Headers["Idempotency-Key"].FirstOrDefault()?.Trim();
+        if (!string.IsNullOrEmpty(idempotencyKey))
+        {
+            if (idempotencyKey.Length > 128)
+                idempotencyKey = idempotencyKey[..128];
+
+            var existingOrder = await db.StorefrontOrders.AsNoTracking()
+                .Include(o => o.Lines)
+                .FirstOrDefaultAsync(o => o.TenantId == tenantId && o.IdempotencyKey == idempotencyKey, ct);
+            if (existingOrder is not null)
+            {
+                var existingProgression = await FulfillmentStatusLookup.LoadProgressionForOrderAsync(db, tenantId, existingOrder, ct);
+                return Results.Ok(StorefrontOrderDtoMapper.ToDto(existingOrder, fulfillmentProgression: existingProgression));
+            }
+        }
+        else
+        {
+            idempotencyKey = null;
+        }
+
         var email = (body.ShopperEmail ?? "").Trim();
         if (email.Length == 0 || !email.Contains('@'))
             return Results.BadRequest(new { error = "shopperEmail is required." });
@@ -70,10 +90,37 @@ public static class StorefrontCheckoutEndpoints
         if (products.Count != productIds.Count)
             return Results.BadRequest(new { error = "One or more products are missing or inactive." });
 
+        var requestedSkuIds = linesIn
+            .Select(l => string.IsNullOrWhiteSpace(l.SkuId) ? null : l.SkuId.Trim())
+            .Where(id => id is not null)
+            .Cast<string>()
+            .Distinct()
+            .ToList();
+
+        var skusById = requestedSkuIds.Count == 0
+            ? new Dictionary<string, Sku>()
+            : await db.Skus.AsNoTracking()
+                .Where(s => s.TenantId == tenantId && requestedSkuIds.Contains(s.Id) && s.Status == "active")
+                .ToDictionaryAsync(s => s.Id, ct);
+
+        var requestedSkuCodes = linesIn
+            .Where(l => string.IsNullOrWhiteSpace(l.SkuId) && !string.IsNullOrWhiteSpace(l.SkuCode))
+            .Select(l => l.SkuCode!.Trim())
+            .Distinct()
+            .ToList();
+
+        var skusByProductAndCode = requestedSkuCodes.Count == 0
+            ? new Dictionary<(string ProductId, string SkuCode), Sku>()
+            : (await db.Skus.AsNoTracking()
+                .Where(s => s.TenantId == tenantId && productIds.Contains(s.ProductId) && requestedSkuCodes.Contains(s.SkuCode) && s.Status == "active")
+                .ToListAsync(ct))
+                .ToDictionary(s => (s.ProductId, s.SkuCode));
+
         long totalMinor = 0;
         var currency = "INR";
         var orderLines = new List<StorefrontOrderLine>();
         var emailRows = new List<OrderLineEmailRow>();
+        var qtyBySkuToReserve = new Dictionary<string, int>(StringComparer.Ordinal);
 
         foreach (var line in linesIn)
         {
@@ -88,13 +135,30 @@ public static class StorefrontCheckoutEndpoints
                 return Results.BadRequest(new { error = $"Product {productId} is not in storefront scope." });
             }
 
+            Sku? resolvedSku = null;
+            var rawSkuId = string.IsNullOrWhiteSpace(line.SkuId) ? null : line.SkuId.Trim();
+            var rawSkuCode = string.IsNullOrWhiteSpace(line.SkuCode) ? null : line.SkuCode.Trim();
+            if (rawSkuId is not null)
+            {
+                if (!skusById.TryGetValue(rawSkuId, out resolvedSku)
+                    || !string.Equals(resolvedSku.ProductId, productId, StringComparison.Ordinal))
+                {
+                    return Results.BadRequest(new { error = $"Invalid SKU {rawSkuId} for product {productId}." });
+                }
+            }
+            else if (rawSkuCode is not null)
+            {
+                skusByProductAndCode.TryGetValue((productId, rawSkuCode), out resolvedSku);
+            }
+
             var qty = Math.Clamp(line.Quantity <= 0 ? 1 : line.Quantity, 1, 999);
-            var unit = line.UnitPriceMinor ?? product.MinPriceMinor ?? 0;
-            if (unit < 0) unit = 0;
-            var lineCurrency = (line.Currency ?? product.Currency ?? "INR").Trim().ToUpperInvariant();
+            var (unit, lineCurrency) = CatalogPricingResolver.ResolveAuthoritativePrice(product, resolvedSku);
             currency = lineCurrency;
 
-            var title = (line.TitleDisplay ?? product.TitleDisplay).Trim();
+            if (resolvedSku is not null)
+                qtyBySkuToReserve[resolvedSku.Id] = qtyBySkuToReserve.GetValueOrDefault(resolvedSku.Id, 0) + qty;
+
+            var title = product.TitleDisplay.Trim();
             var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(product.CommerceJson, product.VendorPortalUserId);
 
             var lineId = $"ol_{Guid.NewGuid():N}"[..20];
@@ -103,9 +167,9 @@ public static class StorefrontCheckoutEndpoints
                 Id = lineId,
                 OrderId = orderId,
                 ProductId = productId,
-                SkuId = string.IsNullOrWhiteSpace(line.SkuId) ? null : line.SkuId.Trim(),
-                SkuCode = string.IsNullOrWhiteSpace(line.SkuCode) ? null : line.SkuCode.Trim(),
-                TitleDisplay = title.Length > 0 ? title : product.TitleDisplay,
+                SkuId = resolvedSku?.Id ?? rawSkuId,
+                SkuCode = resolvedSku?.SkuCode ?? rawSkuCode,
+                TitleDisplay = title,
                 VendorPortalUserId = product.VendorPortalUserId,
                 VendorCode = vendorCode,
                 Quantity = qty,
@@ -115,8 +179,8 @@ public static class StorefrontCheckoutEndpoints
 
             totalMinor += unit * qty;
             emailRows.Add(new OrderLineEmailRow(
-                title.Length > 0 ? title : product.TitleDisplay,
-                string.IsNullOrWhiteSpace(line.SkuCode) ? null : line.SkuCode.Trim(),
+                title,
+                resolvedSku?.SkuCode ?? rawSkuCode,
                 qty,
                 unit,
                 lineCurrency,
@@ -136,16 +200,20 @@ public static class StorefrontCheckoutEndpoints
         var tableCode = isCafe && !string.IsNullOrWhiteSpace(body.TableCode)
             ? body.TableCode.Trim()[..Math.Min(32, body.TableCode.Trim().Length)]
             : null;
-        var paymentStatus = (body.PaymentStatus ?? "captured").Trim();
-        if (paymentStatus.Length == 0) paymentStatus = "captured";
 
-        var paymentMethod = (body.PaymentMethod ?? "mock").Trim();
-        if (isCafe && CafeOrderWorkflow.UsesPayAtTableSettlement(orderChannel, paymentStatus))
+        // Never trust client-supplied "captured" status without server-side gateway verification.
+        var paymentMethod = (body.PaymentMethod ?? "mock_upi").Trim();
+        if (paymentMethod.Length == 0) paymentMethod = "mock_upi";
+        var paymentStatus = isCafe && CafeOrderWorkflow.UsesPayAtTableSettlement(orderChannel, body.PaymentStatus)
+            ? "pending"
+            : paymentMethod.StartsWith("mock", StringComparison.OrdinalIgnoreCase)
+                ? "pending_verification"
+                : "pending";
+
+        if (isCafe && CafeOrderWorkflow.UsesPayAtTableSettlement(orderChannel, body.PaymentStatus)
+            && paymentMethod.Equals("mock", StringComparison.OrdinalIgnoreCase))
         {
-            paymentStatus = "pending";
-            if (paymentMethod.Length == 0
-                || paymentMethod.Equals("mock", StringComparison.OrdinalIgnoreCase))
-                paymentMethod = "pay_at_table";
+            paymentMethod = "pay_at_table";
         }
 
         var initialFulfillment = isCafe
@@ -174,12 +242,55 @@ public static class StorefrontCheckoutEndpoints
             PaymentStatus = paymentStatus,
             TotalMinor = totalMinor,
             Currency = currency,
+            IdempotencyKey = idempotencyKey,
             PlacedAt = now,
             Lines = orderLines,
         };
 
+        await using var tx = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
+
+        if (qtyBySkuToReserve.Count > 0)
+        {
+            var skuIdsToCheck = qtyBySkuToReserve.Keys.ToList();
+            var invRows = await db.InventoryPositions
+                .Where(ip => skuIdsToCheck.Contains(ip.SkuId))
+                .OrderBy(ip => ip.LocationId)
+                .ToListAsync(ct);
+
+            foreach (var (skuId, neededQty) in qtyBySkuToReserve)
+            {
+                var positions = invRows.Where(ip => ip.SkuId == skuId).ToList();
+                // Enforce stock check whenever inventory rows exist for this SKU.
+                if (positions.Count == 0) continue;
+
+                var available = positions.Sum(ip => Math.Max(0, ip.OnHand - ip.Reserved));
+                if (available < neededQty)
+                {
+                    if (tx is not null) await tx.RollbackAsync(ct);
+                    return Results.Conflict(new
+                    {
+                        error = $"Insufficient stock for SKU {skuId}. Available: {available}, requested: {neededQty}."
+                    });
+                }
+
+                var remaining = neededQty;
+                foreach (var pos in positions)
+                {
+                    var free = Math.Max(0, pos.OnHand - pos.Reserved);
+                    if (free <= 0) continue;
+                    var take = Math.Min(free, remaining);
+                    pos.Reserved += take;
+                    remaining -= take;
+                    if (remaining == 0) break;
+                }
+            }
+        }
+
         db.StorefrontOrders.Add(order);
         await db.SaveChangesAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
 
         var adminEmails = await db.PortalUsers.AsNoTracking()
             .Where(u => u.TenantId == tenantId && u.Role == "admin" && !u.LoginDisabled)

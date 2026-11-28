@@ -35,9 +35,10 @@ export function ShopperSignupPage() {
             getAtPath(v, "profile.email") || getAtPath(v, "credentials.loginName") || ""
           ).trim();
           const password = String(getAtPath(v, "credentials.password") ?? "");
+          const { credentials: _creds, ...safeProfile } = v;
           setSubmitting(true);
           try {
-            const auth = await registerAccount({ email, password, role: "shopper", profile: v });
+            const auth = await registerAccount({ email, password, role: "shopper", profile: safeProfile });
             const role =
               auth.role === "vendor" || auth.role === "admin" ? auth.role : "shopper";
             const session = {
@@ -47,7 +48,7 @@ export function ShopperSignupPage() {
               email: auth.email,
               rememberMe: true,
             };
-            signInMember({ ...v, session }, { accessToken: auth.accessToken, role });
+            signInMember({ ...safeProfile, session }, { accessToken: auth.accessToken, role });
             navigate("/", { state: { notice: "shopper-saved" } });
           } catch (e) {
             setError(formatCommerceApiError(e));

@@ -14,4 +14,7 @@ public sealed class PortalUser
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>When true, password login is rejected until an admin clears the flag.</summary>
     public bool LoginDisabled { get; set; }
+    /// <summary>SHA-256 hex digest of single-use password reset code.</summary>
+    public string? PasswordResetTokenHash { get; set; }
+    public DateTimeOffset? PasswordResetExpiresAt { get; set; }
 }

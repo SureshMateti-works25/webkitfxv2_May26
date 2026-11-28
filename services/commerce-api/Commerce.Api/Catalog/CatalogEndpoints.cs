@@ -25,14 +25,23 @@ public static class CatalogEndpoints
         app.MapGet("/api/v1/catalog/products/{productId}/engagement", GetProductEngagement)
             .WithName("CatalogGetProductEngagement");
         app.MapPost("/api/v1/catalog/products/{productId}/view", TrackProductView)
+            .RequireRateLimiting("engagement-limit")
             .WithName("CatalogTrackProductView");
         app.MapPost("/api/v1/catalog/products/{productId}/ratings", AddProductRating)
+            .RequireAuthorization()
+            .RequireRateLimiting("engagement-limit")
             .WithName("CatalogAddProductRating");
         app.MapPost("/api/v1/catalog/products/{productId}/like", IncrementProductLike)
+            .RequireAuthorization()
+            .RequireRateLimiting("engagement-limit")
             .WithName("CatalogIncrementProductLike");
         app.MapPost("/api/v1/catalog/products/{productId}/dislike", IncrementProductDislike)
+            .RequireAuthorization()
+            .RequireRateLimiting("engagement-limit")
             .WithName("CatalogIncrementProductDislike");
         app.MapPost("/api/v1/catalog/products/{productId}/comments", AddProductComment)
+            .RequireAuthorization()
+            .RequireRateLimiting("engagement-limit")
             .WithName("CatalogAddProductComment");
 
         app.MapGet("/api/v1/catalog/categories/{categoryId}/products", ListProductsForCategory)
@@ -283,6 +292,23 @@ public static class CatalogEndpoints
         if (string.IsNullOrEmpty(categoryIdQ))
             categoryIdQ = null;
 
+        var categorySlugQ = req.Query["category"].ToString().Trim();
+        if (categoryIdQ is null && !string.IsNullOrEmpty(categorySlugQ))
+        {
+            var slugNorm = categorySlugQ.ToLowerInvariant();
+            categoryIdQ = await db.LookupValues.AsNoTracking()
+                .Where(c => c.TenantId == tenantId
+                    && c.LookupTypeId == ProductCategoryLookup.LookupTypeId
+                    && (c.Code.ToLower() == slugNorm || c.Label.ToLower() == slugNorm))
+                .Select(c => c.Id)
+                .FirstOrDefaultAsync(ct);
+            if (categoryIdQ is null)
+            {
+                // Unknown category slug yields empty result set cleanly.
+                categoryIdQ = "__none__";
+            }
+        }
+
         var collectionIdQ = collectionId ?? req.Query["collectionId"].ToString();
         if (string.IsNullOrEmpty(collectionIdQ))
             collectionIdQ = null;
@@ -291,6 +317,11 @@ public static class CatalogEndpoints
             || string.Equals(req.Query["includeSubtree"].ToString(), "1", StringComparison.OrdinalIgnoreCase);
 
         var search = req.Query["q"].ToString();
+        var skuFilter = req.Query["sku"].ToString();
+        var vendorFilter = req.Query["vendor"].ToString();
+        var fabricTypeFilter = req.Query["fabricType"].ToString();
+        var collectionTerm = req.Query["collection"].ToString();
+        var discountFilter = req.Query["discount"].ToString();
         var filters = req.Query["filters"].ToString();
         var sort = req.Query["sort"].ToString();
         var view = string.IsNullOrWhiteSpace(req.Query["view"].ToString()) ? "card" : req.Query["view"].ToString();
@@ -330,7 +361,20 @@ public static class CatalogEndpoints
 
         var now = DateTimeOffset.UtcNow;
         var baseQ = CatalogListingQueries.BaseProductQuery(
-            db, tenantId, scope, collectionIdQ, search, now, slug, verticalProductTypeIds, excludeProductTypeId);
+            db,
+            tenantId,
+            scope,
+            collectionIdQ,
+            search,
+            now,
+            slug,
+            verticalProductTypeIds,
+            excludeProductTypeId,
+            skuFilter,
+            vendorFilter,
+            fabricTypeFilter,
+            collectionTerm,
+            discountFilter);
         var filtered = CatalogListingQueries.ApplyFacetFilters(db, baseQ, facetPairs);
         var sorted = CatalogListingQueries.ApplySort(filtered, sort);
 
@@ -508,11 +552,15 @@ public static class CatalogEndpoints
             .AnyAsync(p => p.TenantId == tenantId && p.Id == productId, ct);
         if (!exists) return Results.NotFound();
 
-        var summary = await db.ProductEngagementSummaries
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.ProductId == productId, ct);
-        if (summary is null)
+        var now = DateTimeOffset.UtcNow;
+        var updated = await db.ProductEngagementSummaries
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ViewsCount, x => x.ViewsCount + 1)
+                .SetProperty(x => x.UpdatedAt, now), ct);
+        if (updated == 0)
         {
-            summary = new Entities.ProductEngagementSummary
+            db.ProductEngagementSummaries.Add(new Entities.ProductEngagementSummary
             {
                 TenantId = tenantId,
                 ProductId = productId,
@@ -522,17 +570,26 @@ public static class CatalogEndpoints
                 RatingsTotal = 0,
                 RatingsCount = 0,
                 CommentsCount = 0,
-                UpdatedAt = DateTimeOffset.UtcNow
-            };
-            db.ProductEngagementSummaries.Add(summary);
+                UpdatedAt = now
+            });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                await db.ProductEngagementSummaries
+                    .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.ViewsCount, x => x.ViewsCount + 1)
+                        .SetProperty(x => x.UpdatedAt, now), ct);
+            }
         }
-        else
-        {
-            summary.ViewsCount += 1;
-            summary.UpdatedAt = DateTimeOffset.UtcNow;
-        }
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { summary.ViewsCount });
+        var current = await db.ProductEngagementSummaries.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .Select(x => x.ViewsCount)
+            .FirstOrDefaultAsync(ct);
+        return Results.Ok(new { ViewsCount = current });
     }
 
     private static async Task<IResult> IncrementProductLike(
@@ -552,11 +609,15 @@ public static class CatalogEndpoints
             .AnyAsync(p => p.TenantId == tenantId && p.Id == productId, ct);
         if (!exists) return Results.NotFound();
 
-        var summary = await db.ProductEngagementSummaries
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.ProductId == productId, ct);
-        if (summary is null)
+        var now = DateTimeOffset.UtcNow;
+        var updated = await db.ProductEngagementSummaries
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.LikesCount, x => x.LikesCount + 1)
+                .SetProperty(x => x.UpdatedAt, now), ct);
+        if (updated == 0)
         {
-            summary = new Entities.ProductEngagementSummary
+            db.ProductEngagementSummaries.Add(new Entities.ProductEngagementSummary
             {
                 TenantId = tenantId,
                 ProductId = productId,
@@ -566,18 +627,27 @@ public static class CatalogEndpoints
                 RatingsTotal = 0,
                 RatingsCount = 0,
                 CommentsCount = 0,
-                UpdatedAt = DateTimeOffset.UtcNow
-            };
-            db.ProductEngagementSummaries.Add(summary);
-        }
-        else
-        {
-            summary.LikesCount += 1;
-            summary.UpdatedAt = DateTimeOffset.UtcNow;
+                UpdatedAt = now
+            });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                await db.ProductEngagementSummaries
+                    .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.LikesCount, x => x.LikesCount + 1)
+                        .SetProperty(x => x.UpdatedAt, now), ct);
+            }
         }
 
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { summary.LikesCount, summary.DislikesCount });
+        var counts = await db.ProductEngagementSummaries.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .Select(x => new { x.LikesCount, x.DislikesCount })
+            .FirstAsync(ct);
+        return Results.Ok(counts);
     }
 
     private static async Task<IResult> IncrementProductDislike(
@@ -597,11 +667,15 @@ public static class CatalogEndpoints
             .AnyAsync(p => p.TenantId == tenantId && p.Id == productId, ct);
         if (!exists) return Results.NotFound();
 
-        var summary = await db.ProductEngagementSummaries
-            .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.ProductId == productId, ct);
-        if (summary is null)
+        var now = DateTimeOffset.UtcNow;
+        var updated = await db.ProductEngagementSummaries
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.DislikesCount, x => x.DislikesCount + 1)
+                .SetProperty(x => x.UpdatedAt, now), ct);
+        if (updated == 0)
         {
-            summary = new Entities.ProductEngagementSummary
+            db.ProductEngagementSummaries.Add(new Entities.ProductEngagementSummary
             {
                 TenantId = tenantId,
                 ProductId = productId,
@@ -611,18 +685,27 @@ public static class CatalogEndpoints
                 RatingsTotal = 0,
                 RatingsCount = 0,
                 CommentsCount = 0,
-                UpdatedAt = DateTimeOffset.UtcNow
-            };
-            db.ProductEngagementSummaries.Add(summary);
-        }
-        else
-        {
-            summary.DislikesCount += 1;
-            summary.UpdatedAt = DateTimeOffset.UtcNow;
+                UpdatedAt = now
+            });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                await db.ProductEngagementSummaries
+                    .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.DislikesCount, x => x.DislikesCount + 1)
+                        .SetProperty(x => x.UpdatedAt, now), ct);
+            }
         }
 
-        await db.SaveChangesAsync(ct);
-        return Results.Ok(new { summary.LikesCount, summary.DislikesCount });
+        var counts = await db.ProductEngagementSummaries.AsNoTracking()
+            .Where(x => x.TenantId == tenantId && x.ProductId == productId)
+            .Select(x => new { x.LikesCount, x.DislikesCount })
+            .FirstAsync(ct);
+        return Results.Ok(counts);
     }
 
     private sealed record AddProductRatingBody(int Score, string? AuthorName, string? CommentText);

@@ -79,6 +79,7 @@ export function LoginPage() {
                     typeof v.session === "object" && v.session !== null && !Array.isArray(v.session)
                       ? (v.session as Record<string, unknown>)
                       : {};
+                  const { credentials: _creds, ...safeRest } = v;
                   const session = {
                     ...prevSession,
                     accessToken: auth.accessToken,
@@ -86,7 +87,7 @@ export function LoginPage() {
                     userId: auth.userId,
                     email: auth.email,
                   };
-                  signInMember({ ...v, session }, { accessToken: auth.accessToken, role });
+                  signInMember({ ...safeRest, session }, { accessToken: auth.accessToken, role });
                   const dest =
                     role === "vendor" ? "/vendor/products" : role === "admin" ? "/admin/vendors" : "/";
                   navigate(dest, { state: { notice: "member-signed-in" } });

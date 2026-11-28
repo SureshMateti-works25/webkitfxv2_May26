@@ -1,14 +1,11 @@
-import { commerceTenantHeaders, DEFAULT_COMMERCE_TENANT_ID } from "./commerceApi.js";
+import { commerceTenantHeaders, DEFAULT_COMMERCE_TENANT_ID, getCommerceApiBase } from "./commerceApi.js";
 import { formatMinor } from "./checkoutApi.js";
 import type { ShippingAddress, StorefrontOrder, StorefrontOrderLine } from "./checkoutApi.js";
 
 export type { StorefrontOrder, StorefrontOrderLine, ShippingAddress };
 export { formatMinor };
 
-const BASE =
-  (import.meta.env.VITE_COMMERCE_API_URL as string | undefined)?.trim().replace(/\/$/, "") ||
-  (import.meta.env.VITE_CATALOG_API_URL as string | undefined)?.trim().replace(/\/$/, "") ||
-  (import.meta.env.DEV ? "http://localhost:5055" : "http://localhost:5055");
+const BASE = getCommerceApiBase();
 
 export type TrackingTimelineStep = {
   id: string;
@@ -110,7 +107,7 @@ export async function trackStorefrontOrder(
   accessToken?: string | null
 ): Promise<StorefrontOrderExtended> {
   const qs = new URLSearchParams({ email: email.trim() });
-  const headers: HeadersInit = { ...commerceTenantHeaders() };
+  const headers: Record<string, string> = { ...(commerceTenantHeaders() as Record<string, string>) };
   if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
   const res = await fetch(

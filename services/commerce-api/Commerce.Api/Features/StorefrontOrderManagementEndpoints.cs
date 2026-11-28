@@ -227,16 +227,6 @@ public static class StorefrontOrderManagementEndpoints
             }
         }
 
-        if (body.PaymentStatus is not null)
-        {
-            var ps = body.PaymentStatus.Trim();
-            if (ps.Length > 0)
-            {
-                order.PaymentStatus = ps;
-                changed = true;
-            }
-        }
-
         if (body.TrackingNote is not null)
         {
             order.TrackingNote = string.IsNullOrWhiteSpace(body.TrackingNote) ? null : body.TrackingNote.Trim();
