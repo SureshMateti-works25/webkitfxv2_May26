@@ -3,6 +3,7 @@ import { JsonForm } from "@webkitfxv2/react-renderer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import { BulkColorMediaUploader } from "../components/BulkColorMediaUploader.js";
 import {
   CATALOG_PRODUCT_TYPE_ID,
   createVendorProduct,
@@ -817,6 +818,21 @@ export function VendorProductEditPage() {
                 </button>
               </div>
             </div>
+
+            {productId ? (
+              <BulkColorMediaUploader
+                token={token}
+                productId={productId}
+                existingSkus={workspace?.skus ?? skuRows}
+                rolePresets={MEDIA_ROLE_PRESETS}
+                disabled={mediaUploading || saving || !!mediaDeletingId}
+                onError={setError}
+                onUploaded={async (msg) => {
+                  await loadWorkspace();
+                  flash(msg);
+                }}
+              />
+            ) : null}
 
             <ul className="vendor-media-grid">
               {(workspace?.media ?? []).length === 0 ? (

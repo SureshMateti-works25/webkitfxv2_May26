@@ -4233,6 +4233,36 @@
   border: 0;
 }
 
+.vendor-media-upload__subhead {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  color: var(--nistta-header-ink);
+}
+
+.vendor-media-bulk-table-wrap {
+  margin-top: 0.9rem;
+}
+
+.vendor-media-bulk-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid rgba(107, 93, 82, 0.2);
+  display: block;
+}
+
+.vendor-media-bulk-filename {
+  font-size: 0.8125rem;
+  word-break: break-word;
+  max-width: 12rem;
+}
+
+.vendor-media-bulk-existing-note {
+  font-size: 0.75rem;
+  color: var(--nistta-ink-muted);
+}
+
 .vendor-media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));

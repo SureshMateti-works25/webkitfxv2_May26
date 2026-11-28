@@ -1,0 +1,380 @@
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  formatCommerceApiError,
+  getVendorProductWorkspace,
+  putVendorProductWorkspace,
+  uploadVendorProductMedia,
+  type VendorWorkspaceSku,
+} from "../lib/commerceApi.js";
+
+const CREATE_NEW_SKU = "__create__";
+
+type StagedColorRow = {
+  uid: string;
+  file: File;
+  previewUrl: string;
+  targetSkuId: string;
+  newSkuCode: string;
+};
+
+export type BulkColorMediaUploaderProps = {
+  token: string;
+  productId: string;
+  existingSkus: VendorWorkspaceSku[];
+  rolePresets: readonly string[];
+  disabled?: boolean;
+  onError: (msg: string | null) => void;
+  onUploaded: (summaryMessage: string) => Promise<void> | void;
+};
+
+function stripFileExtension(filename: string): string {
+  const idx = filename.lastIndexOf(".");
+  return idx > 0 ? filename.slice(0, idx) : filename;
+}
+
+export function deriveSkuCodeFromFilename(filename: string): string {
+  const stem = stripFileExtension(filename).trim().toLowerCase();
+  const slug = stem
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.slice(0, 64) || "color";
+}
+
+export function matchExistingSkuId(
+  filename: string,
+  existingSkus: VendorWorkspaceSku[]
+): string {
+  const stem = stripFileExtension(filename).trim().toLowerCase();
+  const norm = deriveSkuCodeFromFilename(filename);
+  if (!stem && !norm) return CREATE_NEW_SKU;
+
+  const exact = existingSkus.find((s) => {
+    const code = s.skuCode.trim().toLowerCase();
+    return code === stem || code === norm;
+  });
+  if (exact) return exact.id;
+
+  const tokenMatches = existingSkus.filter((s) => {
+    const tokens = s.skuCode
+      .trim()
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+    return tokens.includes(norm);
+  });
+  if (tokenMatches.length === 1) return tokenMatches[0]!.id;
+
+  return CREATE_NEW_SKU;
+}
+
+function revokeRowUrls(rows: readonly StagedColorRow[]): void {
+  for (const r of rows) {
+    URL.revokeObjectURL(r.previewUrl);
+  }
+}
+
+export function BulkColorMediaUploader({
+  token,
+  productId,
+  existingSkus,
+  rolePresets,
+  disabled = false,
+  onError,
+  onUploaded,
+}: BulkColorMediaUploaderProps) {
+  const datalistId = useId();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const rowsRef = useRef<StagedColorRow[]>([]);
+  const [batchRole, setBatchRole] = useState("front");
+  const [rows, setRows] = useState<StagedColorRow[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  rowsRef.current = rows;
+
+  useEffect(() => {
+    return () => {
+      revokeRowUrls(rowsRef.current);
+    };
+  }, []);
+
+  const savedSkus = existingSkus.filter((s) => s.id.trim().length > 0);
+  const isBusy = disabled || uploading;
+
+  const addFiles = (files: File[]) => {
+    if (files.length === 0) return;
+    onError(null);
+    const additions: StagedColorRow[] = files.map((file, i) => ({
+      uid: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      previewUrl: URL.createObjectURL(file),
+      targetSkuId: matchExistingSkuId(file.name, savedSkus),
+      newSkuCode: deriveSkuCodeFromFilename(file.name),
+    }));
+    setRows((prev) => [...prev, ...additions]);
+  };
+
+  const removeRow = (uid: string) => {
+    setRows((prev) => {
+      const target = prev.find((r) => r.uid === uid);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((r) => r.uid !== uid);
+    });
+  };
+
+  const clearRows = () => {
+    setRows((prev) => {
+      revokeRowUrls(prev);
+      return [];
+    });
+  };
+
+  const updateRow = (uid: string, patch: Partial<StagedColorRow>) => {
+    setRows((prev) => prev.map((r) => (r.uid === uid ? { ...r, ...patch } : r)));
+  };
+
+  const onUploadAll = async () => {
+    if (isBusy || rows.length === 0 || !productId || !token) return;
+    onError(null);
+
+    const role = batchRole.trim() || "front";
+    const existingByCodeLc = new Map<string, string>();
+    for (const s of savedSkus) {
+      const lc = s.skuCode.trim().toLowerCase();
+      if (lc && s.id) existingByCodeLc.set(lc, s.id);
+    }
+
+    const newSkuCodesToCreate: string[] = [];
+    const seenNewLc = new Set<string>();
+    for (const row of rows) {
+      if (row.targetSkuId !== CREATE_NEW_SKU) continue;
+      const code = row.newSkuCode.trim();
+      if (!code) {
+        onError(`Enter a SKU code for "${row.file.name}" or choose an existing variant.`);
+        return;
+      }
+      const lc = code.toLowerCase();
+      if (!existingByCodeLc.has(lc) && !seenNewLc.has(lc)) {
+        seenNewLc.add(lc);
+        newSkuCodesToCreate.push(code);
+      }
+    }
+
+    setUploading(true);
+    const uploadedUids = new Set<string>();
+    try {
+      let codeToSkuId = new Map(existingByCodeLc);
+      if (newSkuCodesToCreate.length > 0) {
+        await putVendorProductWorkspace(token, productId, {
+          skus: [
+            ...savedSkus.map((r) => ({
+              id: r.id || undefined,
+              skuCode: r.skuCode,
+              barcode: r.barcode ?? undefined,
+              status: r.status,
+              listPriceMinor: r.listPriceMinor,
+              compareAtPriceMinor: r.compareAtPriceMinor,
+            })),
+            ...newSkuCodesToCreate.map((code) => ({
+              skuCode: code,
+              status: "active",
+              listPriceMinor: null,
+              compareAtPriceMinor: null,
+            })),
+          ],
+        });
+        const refreshed = await getVendorProductWorkspace(token, productId);
+        codeToSkuId = new Map<string, string>();
+        for (const s of refreshed.skus) {
+          const lc = s.skuCode.trim().toLowerCase();
+          if (lc && s.id) codeToSkuId.set(lc, s.id);
+        }
+      }
+
+      for (const row of rows) {
+        const skuId =
+          row.targetSkuId !== CREATE_NEW_SKU
+            ? row.targetSkuId
+            : codeToSkuId.get(row.newSkuCode.trim().toLowerCase());
+        if (!skuId) {
+          throw new Error(`Could not resolve SKU for "${row.file.name}".`);
+        }
+        await uploadVendorProductMedia(token, productId, row.file, { role, skuId });
+        uploadedUids.add(row.uid);
+      }
+
+      const count = rows.length;
+      clearRows();
+      await onUploaded(
+        `Uploaded ${count} colour ${count === 1 ? "image" : "images"} for "${role}".`
+      );
+    } catch (err) {
+      if (uploadedUids.size > 0) {
+        setRows((prev) => {
+          const remaining: StagedColorRow[] = [];
+          for (const r of prev) {
+            if (uploadedUids.has(r.uid)) URL.revokeObjectURL(r.previewUrl);
+            else remaining.push(r);
+          }
+          return remaining;
+        });
+        await onUploaded(
+          `Uploaded ${uploadedUids.size} colour ${uploadedUids.size === 1 ? "image" : "images"} before an error stopped the batch.`
+        );
+      }
+      onError(formatCommerceApiError(err));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="vendor-media-upload vendor-media-upload--bulk">
+      <h3 className="vendor-media-upload__subhead">Upload all colours at once (per angle)</h3>
+      <p className="vendor-workspace-section__hint">
+        Have one photo per colour (for example <code>red.jpg</code>, <code>blue.jpg</code>,{" "}
+        <code>green.jpg</code>)? Pick the angle once, select all colour images together, and map each file to an
+        existing variant or auto-create new SKUs from the filenames.
+      </p>
+
+      <div className="vendor-media-upload__row">
+        <label className="vendor-field vendor-field--grow">
+          <span>Angle / role for all selected files</span>
+          <input
+            list={datalistId}
+            value={batchRole}
+            onChange={(e) => setBatchRole(e.target.value)}
+            placeholder="e.g. front, hero, drape, pallu"
+            autoComplete="off"
+            disabled={isBusy}
+          />
+          <datalist id={datalistId}>
+            {rolePresets.map((r) => (
+              <option key={r} value={r} />
+            ))}
+          </datalist>
+        </label>
+      </div>
+
+      <div className="vendor-media-upload__actions">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="vendor-media-upload__input-native"
+          disabled={isBusy || !productId}
+          onChange={(e) => {
+            const picked = e.target.files ? Array.from(e.target.files) : [];
+            e.target.value = "";
+            addFiles(picked);
+          }}
+        />
+        <button
+          type="button"
+          className="shell-btn shell-btn--outline"
+          disabled={isBusy || !productId}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          Choose colour images (all at once)
+        </button>
+        {rows.length > 0 ? (
+          <>
+            <button
+              type="button"
+              className="shell-btn shell-btn--primary"
+              disabled={isBusy}
+              onClick={() => void onUploadAll()}
+            >
+              {uploading
+                ? "Uploading batch…"
+                : `Upload ${rows.length} colour ${rows.length === 1 ? "image" : "images"}`}
+            </button>
+            <button
+              type="button"
+              className="shell-btn shell-btn--outline"
+              disabled={isBusy}
+              onClick={clearRows}
+            >
+              Clear list
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {rows.length > 0 ? (
+        <div className="vendor-table-wrap vendor-media-bulk-table-wrap">
+          <table className="vendor-table vendor-media-bulk-table">
+            <thead>
+              <tr>
+                <th>Image</th>
+                <th>File</th>
+                <th>Target variant / SKU</th>
+                <th>New SKU code</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.uid}>
+                  <td>
+                    <img
+                      src={row.previewUrl}
+                      alt=""
+                      className="vendor-media-bulk-thumb"
+                    />
+                  </td>
+                  <td className="vendor-media-bulk-filename">{row.file.name}</td>
+                  <td>
+                    <select
+                      aria-label={`Target SKU for ${row.file.name}`}
+                      value={row.targetSkuId}
+                      disabled={isBusy}
+                      onChange={(e) =>
+                        updateRow(row.uid, { targetSkuId: e.target.value })
+                      }
+                    >
+                      <option value={CREATE_NEW_SKU}>+ Create new SKU</option>
+                      {savedSkus.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          Variant: {s.skuCode || s.id}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    {row.targetSkuId === CREATE_NEW_SKU ? (
+                      <input
+                        aria-label={`New SKU code for ${row.file.name}`}
+                        value={row.newSkuCode}
+                        disabled={isBusy}
+                        placeholder="e.g. red"
+                        onChange={(e) =>
+                          updateRow(row.uid, { newSkuCode: e.target.value })
+                        }
+                      />
+                    ) : (
+                      <span className="vendor-media-bulk-existing-note">
+                        Using existing SKU
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="vendor-media-card__remove"
+                      disabled={isBusy}
+                      aria-label={`Remove ${row.file.name} from batch`}
+                      onClick={() => removeRow(row.uid)}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </div>
+  );
+}
