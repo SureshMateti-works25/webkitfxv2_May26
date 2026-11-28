@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.js";
-import { HomeCatalogRails } from "./HomeCatalogRails.js";
+import { useLocation, useNavigate } from "react-router-dom";
+import { KoskiiHomePage } from "./KoskiiHomePage.js";
 
 const SIGNIN_NOTICES: Record<string, string> = {
   "vendor-submitted":
@@ -11,7 +10,6 @@ const SIGNIN_NOTICES: Record<string, string> = {
 };
 
 export function HomePage() {
-  const { auth } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
@@ -23,10 +21,6 @@ export function HomePage() {
     setNotice(msg);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.pathname, location.state, navigate]);
-
-  if (auth.status === "signedIn" && auth.role === "vendor") {
-    return <Navigate to="/vendor/products" replace />;
-  }
 
   return (
     <div className="landing-page--fullbleed">
@@ -47,7 +41,7 @@ export function HomePage() {
           </button>
         </div>
       ) : null}
-      <HomeCatalogRails />
+      <KoskiiHomePage />
     </div>
   );
 }

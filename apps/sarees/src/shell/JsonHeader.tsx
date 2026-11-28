@@ -15,6 +15,7 @@ type JsonHeaderProps = {
 
 function IconGlyph({ name, className }: { name: string; className?: string }) {
   if (name === "home") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10" /></svg>;
+  if (name === "explore") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
   if (name === "search") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>;
   if (name === "cart") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /><path d="M3 4h2l2.3 11.2a1 1 0 0 0 1 .8H19a1 1 0 0 0 1-.8L22 7H7" /></svg>;
   if (name === "login") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></svg>;
@@ -67,10 +68,7 @@ export function JsonHeader({
 
   const isGuestLike = auth.status === "anonymous" || auth.status === "guest";
 
-  const resolveNavPath = (path: string) => {
-    if (path === "/" && auth.status === "signedIn" && auth.role === "vendor") return "/vendor/products";
-    return path;
-  };
+  const resolveNavPath = (path: string) => path;
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -208,6 +206,73 @@ export function JsonHeader({
           </div>
         </div>
       </div>
+
+      <nav className="shell-subnav" aria-label="Explore saree collections">
+        <div className="shell-subnav__inner">
+          <NavLink
+            to="/explore"
+            end
+            className={({ isActive }) =>
+              ["shell-subnav__link", "shell-subnav__link--featured", isActive ? "shell-subnav__link--active" : ""]
+                .filter(Boolean)
+                .join(" ")
+            }
+          >
+            Explore
+          </NavLink>
+          <NavLink
+            to="/browse/silk"
+            className={({ isActive }) =>
+              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+            }
+          >
+            Silk Sarees
+          </NavLink>
+          <NavLink
+            to="/browse/kanjeevaram"
+            className={({ isActive }) =>
+              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+            }
+          >
+            Kanjeevaram
+          </NavLink>
+          <Link to="/search?q=banarasi" className="shell-subnav__link">
+            Banarasi
+          </Link>
+          <NavLink
+            to="/browse/kalamkari"
+            className={({ isActive }) =>
+              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+            }
+          >
+            Kalamkari
+          </NavLink>
+          <Link to="/search?q=zari" className="shell-subnav__link">
+            Bridal &amp; Zari
+          </Link>
+          <NavLink
+            to="/search"
+            end
+            className={({ isActive }) =>
+              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+            }
+          >
+            All Sarees
+          </NavLink>
+          {auth.status === "signedIn" && auth.role === "vendor" ? (
+            <NavLink
+              to="/vendor/products"
+              className={({ isActive }) =>
+                ["shell-subnav__link", "shell-subnav__link--vendor", isActive ? "shell-subnav__link--active" : ""]
+                  .filter(Boolean)
+                  .join(" ")
+              }
+            >
+              My products
+            </NavLink>
+          ) : null}
+        </div>
+      </nav>
 
       {mobileOpen ? (
         <nav className="shell-mobile-nav" aria-label="Mobile primary">

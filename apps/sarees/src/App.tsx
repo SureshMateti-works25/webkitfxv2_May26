@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthContext.js";
 import { CartProvider } from "./cart/CartContext.js";
 import { AppChrome } from "./shell/AppChrome.js";
+import { ExplorePage } from "./pages/ExplorePage.js";
 import { HomePage } from "./pages/HomePage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.js";
@@ -42,6 +43,7 @@ export function App() {
           <Routes>
             <Route element={<AppChrome />}>
               <Route path="/" element={<HomePage />} />
+              <Route path="/explore" element={<ExplorePage />} />
               <Route path="/browse/:categorySlug" element={<CategoryBrowsePage />} />
               <Route path="/p/:productSlug" element={<ProductDetailPage />} />
               <Route path="/productDetail/:productKey" element={<ProductDetailPage />} />

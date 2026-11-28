@@ -66,7 +66,7 @@
           "ctaHref": "/search",
           "variant": "accent",
           "audiences": ["anonymous", "guest", "shopper"],
-          "pathPrefixes": ["/", "/search", "/p", "/browse", "/cart"]
+          "pathPrefixes": ["/", "/explore", "/search", "/p", "/browse", "/cart"]
         },
         {
           "id": "promo-vendor",
@@ -115,22 +115,26 @@
     "navByAuth": {
       "guest": [
         { "label": "Home", "path": "/", "icon": "home" },
+        { "label": "Explore", "path": "/explore", "icon": "explore" },
         { "label": "Search", "path": "/search", "icon": "search" },
         { "label": "Cart", "path": "/cart", "icon": "cart" },
         { "label": "Login", "path": "/login", "icon": "login" }
       ],
       "shopper": [
         { "label": "Home", "path": "/", "icon": "home" },
+        { "label": "Explore", "path": "/explore", "icon": "explore" },
         { "label": "Search", "path": "/search", "icon": "search" },
         { "label": "Cart", "path": "/cart", "icon": "cart" }
       ],
       "vendor": [
         { "label": "Home", "path": "/", "icon": "home" },
+        { "label": "Explore", "path": "/explore", "icon": "explore" },
         { "label": "Search", "path": "/search", "icon": "search" },
         { "label": "Cart", "path": "/cart", "icon": "cart" }
       ],
       "admin": [
         { "label": "Home", "path": "/", "icon": "home" },
+        { "label": "Explore", "path": "/explore", "icon": "explore" },
         { "label": "Search", "path": "/search", "icon": "search" }
       ]
     },
@@ -159,6 +163,7 @@
     },
     "menu": [
       { "label": "Home", "path": "/" },
+      { "label": "Explore", "path": "/explore" },
       { "label": "Search", "path": "/search" },
       { "label": "Cart", "path": "/cart" },
       { "label": "Login", "path": "/login" }
@@ -172,6 +177,10 @@
     "/": [
       { "label": "Home", "path": "/" },
       { "label": "Shop", "path": null }
+    ],
+    "/explore": [
+      { "label": "Home", "path": "/" },
+      { "label": "Explore", "path": null }
     ],
     "/cart": [{ "label": "Home", "path": "/" }, { "label": "Cart", "path": null }],
     "/search": [{ "label": "Home", "path": "/" }, { "label": "Search", "path": null }],

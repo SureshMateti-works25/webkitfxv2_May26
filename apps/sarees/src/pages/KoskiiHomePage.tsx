@@ -1,0 +1,290 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { CatalogGridProductCard } from "../components/CatalogGridProductCard.js";
+import {
+  EditorialHeroCarousel,
+  type EditorialHeroSlide,
+} from "../components/EditorialHeroCarousel.js";
+import {
+  listCatalogCategories,
+  listCatalogProducts,
+  mediaAssetUrl,
+  type CatalogCategoryRow,
+  type CatalogProductCard,
+} from "../lib/commerceApi.js";
+
+const HERO_SLIDES: EditorialHeroSlide[] = [
+  {
+    id: "bridal-kanjeevaram",
+    imageSrc: "/editorial/hero-bridal-kanjeevaram.jpg",
+    imageAlt: "Bride draped in crimson gold zari Kanjeevaram silk saree",
+    eyebrow: "Wedding & Muhurtham Edit",
+    title: "Heirloom Kanjeevaram & Bridal Silks",
+    subtitle:
+      "Handwoven mulberry silk drapes, temple zari borders, and verified regional weaver collections curated for weddings.",
+    primaryCta: { label: "Shop Kanjeevaram", to: "/browse/kanjeevaram" },
+    secondaryCta: { label: "Explore Catalogue", to: "/explore" },
+  },
+  {
+    id: "banarasi-festive",
+    imageSrc: "/editorial/hero-banarasi-festive.jpg",
+    imageAlt: "Woman draped in royal midnight-blue and gold zari Banarasi silk saree",
+    eyebrow: "Heritage Banarasi Showcase",
+    title: "The Royal Banarasi Collection",
+    subtitle:
+      "Semi Chiniya, Katan silk, and intricate gold zari brocades crafted for receptions, sangeets, and festive evenings.",
+    primaryCta: { label: "Shop Banarasi", to: "/search?q=banarasi" },
+    secondaryCta: { label: "Explore All Sarees", to: "/explore" },
+  },
+  {
+    id: "pastel-organza",
+    imageSrc: "/editorial/hero-pastel-organza.jpg",
+    imageAlt: "Light ivory floral handwoven organza and Chanderi saree in daylight",
+    eyebrow: "Artisanal & Daytime Drapes",
+    title: "Handpainted Kalamkari & Soft Pastels",
+    subtitle:
+      "Breathable festive weaves and contemporary floral borders designed for intimate celebrations and daytime gifting.",
+    primaryCta: { label: "Shop Kalamkari", to: "/browse/kalamkari" },
+    secondaryCta: { label: "Browse Silk Sarees", to: "/browse/silk" },
+  },
+];
+
+const FALLBACK_CATEGORY_VISUALS: Record<string, string> = {
+  kanjeevaram: "/editorial/hero-bridal-kanjeevaram.jpg",
+  silk: "/editorial/hero-banarasi-festive.jpg",
+  kalamkari: "/editorial/hero-pastel-organza.jpg",
+  sarees: "/editorial/hero-bridal-kanjeevaram.jpg",
+};
+
+const OCCASION_CARDS = [
+  {
+    title: "Bridal & Muhurtham",
+    subtitle: "Rich zari silks & temple borders",
+    to: "/browse/kanjeevaram",
+    imageSrc: "/editorial/hero-bridal-kanjeevaram.jpg",
+  },
+  {
+    title: "Reception & Sangeet",
+    subtitle: "Banarasi shimmer & jewel tones",
+    to: "/search?q=banarasi",
+    imageSrc: "/editorial/hero-banarasi-festive.jpg",
+  },
+  {
+    title: "Festive & Pooja",
+    subtitle: "Heritage silk sarees in vibrant shades",
+    to: "/browse/silk",
+    imageSrc: "/editorial/hero-bridal-kanjeevaram.jpg",
+  },
+  {
+    title: "Daytime & Gifting",
+    subtitle: "Kalamkari & lightweight artisanal weaves",
+    to: "/browse/kalamkari",
+    imageSrc: "/editorial/hero-pastel-organza.jpg",
+  },
+];
+
+const QUICK_DISCOVERY_PILLS = [
+  { label: "Explore Catalogue", to: "/explore" },
+  { label: "Banarasi", to: "/search?q=banarasi" },
+  { label: "Kanjeevaram", to: "/browse/kanjeevaram" },
+  { label: "Soft Silk", to: "/browse/silk" },
+  { label: "Kalamkari", to: "/browse/kalamkari" },
+  { label: "Gold Zari", to: "/search?q=zari" },
+  { label: "Festival Offers", to: "/search?discount=25plus" },
+  { label: "New Arrivals", to: "/search?sort=published_desc" },
+];
+
+export function KoskiiHomePage() {
+  const [categories, setCategories] = useState<CatalogCategoryRow[]>([]);
+  const [arrivals, setArrivals] = useState<CatalogProductCard[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [cats, recent] = await Promise.all([
+          listCatalogCategories(),
+          listCatalogProducts({ page: 1, pageSize: 8, sort: "published_desc" }),
+        ]);
+        if (cancelled) return;
+        setCategories(cats);
+        setArrivals(recent.items);
+      } catch {
+        /* Non-blocking: hero and curated edits still render cleanly if API is warming */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const showcaseCategories = categories.filter((c) => c.slug !== "sarees").slice(0, 6);
+
+  return (
+    <div className="koskii-home">
+      <EditorialHeroCarousel slides={HERO_SLIDES} />
+
+      <section className="koskii-trust-strip" aria-label="Nistta storefront highlights">
+        <div className="koskii-container koskii-trust-strip__grid">
+          <div className="koskii-trust-item">
+            <strong>Curated Pure &amp; Art Silks</strong>
+            <span>Verified weavers &amp; regional saree boutiques</span>
+          </div>
+          <div className="koskii-trust-item">
+            <strong>Shade-by-Shade Galleries</strong>
+            <span>Inspect colour variants, pallu &amp; border details</span>
+          </div>
+          <div className="koskii-trust-item">
+            <strong>GST-Compliant Billing</strong>
+            <span>Transparent HSN/GST invoicing on every order</span>
+          </div>
+          <div className="koskii-trust-item">
+            <strong>WhatsApp Styling Help</strong>
+            <span>Direct drape guidance &amp; pan-India dispatch</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="koskii-section koskii-container" aria-labelledby="koskii-cat-heading">
+        <div className="koskii-section__head">
+          <div>
+            <p className="koskii-section__eyebrow">Curated categories</p>
+            <h2 className="koskii-section__title" id="koskii-cat-heading">
+              Shop by weave &amp; category
+            </h2>
+          </div>
+          <Link to="/explore" className="koskii-section__link">
+            Explore full catalogue →
+          </Link>
+        </div>
+
+        <div className="koskii-cat-grid">
+          {(showcaseCategories.length > 0
+            ? showcaseCategories
+            : [
+                { id: "kan", slug: "kanjeevaram", label: "Kanjeevaram", imageStorageKey: null, parentId: null, parentValueId: null, sortOrder: 1 },
+                { id: "silk", slug: "silk", label: "Silk Sarees", imageStorageKey: null, parentId: null, parentValueId: null, sortOrder: 2 },
+                { id: "kal", slug: "kalamkari", label: "Kalamkari", imageStorageKey: null, parentId: null, parentValueId: null, sortOrder: 3 },
+              ]
+          ).map((cat) => {
+            const imgUrl = cat.imageStorageKey
+              ? mediaAssetUrl(cat.imageStorageKey)
+              : FALLBACK_CATEGORY_VISUALS[cat.slug] ?? "/editorial/hero-bridal-kanjeevaram.jpg";
+            return (
+              <Link
+                key={cat.id}
+                to={`/browse/${encodeURIComponent(cat.slug)}`}
+                className="koskii-cat-card"
+              >
+                <div className="koskii-cat-card__media">
+                  <img src={imgUrl} alt="" loading="lazy" decoding="async" />
+                </div>
+                <div className="koskii-cat-card__meta">
+                  <h3>{cat.label}</h3>
+                  <span>Shop collection →</span>
+                </div>
+              </Link>
+            );
+          })}
+          <Link to="/explore" className="koskii-cat-card koskii-cat-card--explore">
+            <div className="koskii-cat-card__media">
+              <img src="/editorial/hero-pastel-organza.jpg" alt="" loading="lazy" decoding="async" />
+            </div>
+            <div className="koskii-cat-card__meta">
+              <h3>Explore All Rails</h3>
+              <span>Departments, trending &amp; new arrivals →</span>
+            </div>
+          </Link>
+        </div>
+      </section>
+
+      {arrivals.length > 0 ? (
+        <section className="koskii-section koskii-container" aria-labelledby="koskii-arrivals-heading">
+          <div className="koskii-section__head">
+            <div>
+              <p className="koskii-section__eyebrow">Fresh from the loom</p>
+              <h2 className="koskii-section__title" id="koskii-arrivals-heading">
+                Just landed sarees
+              </h2>
+            </div>
+            <Link to="/explore" className="koskii-section__link">
+              View all in Explore →
+            </Link>
+          </div>
+          <div className="koskii-arrivals-grid">
+            {arrivals.map((product) => (
+              <CatalogGridProductCard key={product.id} product={product} skin="storefront" />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="koskii-section koskii-band--warm" aria-labelledby="koskii-occasion-heading">
+        <div className="koskii-container">
+          <div className="koskii-section__head">
+            <div>
+              <p className="koskii-section__eyebrow">Celebration wardrobe</p>
+              <h2 className="koskii-section__title" id="koskii-occasion-heading">
+                Shop by occasion
+              </h2>
+            </div>
+            <Link to="/search" className="koskii-section__link">
+              Filter all sarees →
+            </Link>
+          </div>
+
+          <div className="koskii-occasion-grid">
+            {OCCASION_CARDS.map((card) => (
+              <Link key={card.title} to={card.to} className="koskii-occasion-card">
+                <img src={card.imageSrc} alt="" loading="lazy" decoding="async" />
+                <div className="koskii-occasion-card__overlay">
+                  <h3>{card.title}</h3>
+                  <p>{card.subtitle}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="koskii-section koskii-container" aria-labelledby="koskii-quick-heading">
+        <div className="koskii-section__head">
+          <div>
+            <p className="koskii-section__eyebrow">Weaves &amp; crafts</p>
+            <h2 className="koskii-section__title" id="koskii-quick-heading">
+              Popular searches &amp; edits
+            </h2>
+          </div>
+        </div>
+        <div className="koskii-pill-row">
+          {QUICK_DISCOVERY_PILLS.map((pill) => (
+            <Link key={pill.label} to={pill.to} className="koskii-pill">
+              {pill.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="koskii-section koskii-container" aria-label="Storefront and vendor portals">
+        <div className="koskii-partner-band">
+          <div className="koskii-partner-band__copy">
+            <p className="koskii-section__eyebrow">Nistta Partner Network</p>
+            <h2 className="koskii-section__title">Own a weaving cluster or saree boutique?</h2>
+            <p className="koskii-partner-band__text">
+              Onboard with GST verification, upload all colour variants in one click, showcase pallu and zari
+              specifications, and manage orders from one vendor workspace.
+            </p>
+          </div>
+          <div className="koskii-partner-band__actions">
+            <Link to="/signup/vendor" className="koskii-btn koskii-btn--primary">
+              Register as vendor
+            </Link>
+            <Link to="/vendor/products" className="koskii-btn koskii-btn--outline">
+              Vendor workspace
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
