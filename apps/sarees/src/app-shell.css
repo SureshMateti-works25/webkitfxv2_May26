@@ -1,9 +1,10 @@
 /* App chrome — mobile-first. Typography + warm palette aligned with webkitfx/sareeapp_v2 (Vasthram); NISTTA wordmark unchanged. */
 
 .shell-root {
-  /* sareeapp_v2: --font-body / --font-display */
-  --font-ui: "DM Sans", system-ui, sans-serif;
+  /* sareeapp_v2: --font-body / --font-display + Cinzel regal brand title */
+  --font-ui: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
   --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-brand: "Cinzel", "Cormorant Garamond", Georgia, serif;
 
   min-height: 100dvh;
   display: flex;
@@ -48,43 +49,43 @@
   --shell-header-hit: 2.875rem;
 }
 
-/* Enterprise app bar — solid warm brown (reference header), white type + outline controls */
+/* Enterprise boutique header — rich royal espresso-mahogany silk gradient + antique gold trim */
 .shell-header {
   position: sticky;
   top: 0;
   z-index: 40;
   padding: 0;
   font-family: var(--font-ui);
-  background: var(--theme-header-chrome);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.14);
-  box-shadow: 0 2px 12px rgba(45, 22, 12, 0.18);
+  background: linear-gradient(135deg, #24110b 0%, #4b2113 48%, #29120b 100%);
+  border-bottom: 1px solid rgba(212, 168, 83, 0.38);
+  box-shadow: 0 6px 24px rgba(24, 11, 6, 0.24);
 }
 
 .shell-header--enterprise::before {
   content: "";
   display: block;
-  height: 2px;
+  height: 2.5px;
   width: 100%;
-  background: linear-gradient(90deg, transparent 0%, rgba(201, 166, 106, 0.65) 50%, transparent 100%);
+  background: linear-gradient(90deg, rgba(212, 168, 83, 0.2) 0%, #f3cf82 50%, rgba(212, 168, 83, 0.2) 100%);
 }
 
 .shell-header-inner {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.45rem 0.65rem;
+  gap: 0.6rem 1rem;
   width: 100%;
-  max-width: none;
+  max-width: 1320px;
   margin: 0 auto;
-  min-height: calc(var(--shell-header-hit) + 0.55rem);
-  padding: max(0.4rem, env(safe-area-inset-top)) max(0.85rem, env(safe-area-inset-right)) 0.4rem
-    max(0.85rem, env(safe-area-inset-left));
+  min-height: calc(var(--shell-header-hit) + 0.9rem);
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.5rem
+    max(1rem, env(safe-area-inset-left));
 }
 
 .shell-header-start {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.65rem;
   min-width: 0;
   flex-shrink: 0;
 }
@@ -92,27 +93,48 @@
 .shell-brand {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.7rem;
   min-width: 0;
   text-decoration: none;
   color: inherit;
   flex-shrink: 0;
+  padding-block: 0.1rem;
 }
 
 .shell-brand:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.9);
-  outline-offset: 2px;
+  outline: 2px solid #f3cf82;
+  outline-offset: 3px;
+  border-radius: 10px;
 }
 
-/* NISTTA wordmark — no frame; scales on narrow viewports */
+.shell-brand-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid rgba(212, 168, 83, 0.8);
+  background: #140905;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.38),
+    inset 0 0 0 1px rgba(255, 245, 224, 0.14);
+  flex-shrink: 0;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.shell-brand:hover .shell-brand-frame {
+  transform: translateY(-1px);
+  border-color: #f7df9d;
+}
+
+/* Brand artwork badge — crisp 16:10 crop showcasing saree palette + NISTTA emblem */
 .shell-brand-img {
   display: block;
-  height: clamp(1.95rem, 6.5vw, 2.55rem);
+  height: clamp(2.35rem, 5.2vw, 3.15rem);
   width: auto;
-  max-width: min(9.5rem, 36vw);
-  object-fit: contain;
-  object-position: left center;
-  flex-shrink: 0;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: center;
 }
 
 .shell-brand-text {
@@ -120,28 +142,60 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 0.1rem;
+  gap: 0.18rem;
   min-width: 0;
-  line-height: 1.15;
+  line-height: 1.05;
 }
 
 .shell-brand-name {
-  font-size: clamp(0.8rem, 2.2vw, 0.95rem);
+  font-family: var(--font-brand);
+  font-size: clamp(1.3rem, 2.7vw, 1.85rem);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: min(11rem, 42vw);
+  color: #fffbf4;
+  background: linear-gradient(180deg, #fffdf9 0%, #fae4b0 62%, #d4a853 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.shell-brand-subline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
 }
 
 .shell-brand-app-type {
-  font-size: 0.65rem;
-  font-weight: 600;
+  font-family: var(--font-ui);
+  font-size: clamp(0.625rem, 1.1vw, 0.72rem);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  opacity: 0.82;
-  white-space: nowrap;
+  letter-spacing: 0.26em;
+  color: #f3cf82;
+}
+
+.shell-brand-tagline-dot {
+  font-size: 0.625rem;
+  color: rgba(212, 168, 83, 0.75);
+}
+
+.shell-brand-craft {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  color: rgba(255, 248, 236, 0.86);
+}
+
+@media (max-width: 520px) {
+  .shell-brand-tagline-dot,
+  .shell-brand-craft {
+    display: none;
+  }
 }
 
 .shell-brand-sr {
@@ -210,6 +264,58 @@
   border-color: rgba(255, 255, 255, 0.32);
 }
 
+.shell-nav--luxury {
+  gap: 0.35rem;
+}
+
+.shell-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 2.5rem;
+  padding: 0 0.85rem !important;
+  border-radius: 999px !important;
+  font-size: 0.84rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.03em !important;
+  color: rgba(255, 250, 242, 0.92) !important;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+.shell-nav-pill:hover {
+  color: #fff !important;
+  background: rgba(212, 168, 83, 0.16) !important;
+  border-color: rgba(212, 168, 83, 0.55) !important;
+}
+
+.shell-nav-pill.shell-nav-active {
+  color: #fffbf4 !important;
+  background: rgba(212, 168, 83, 0.24) !important;
+  border-color: rgba(243, 207, 130, 0.78) !important;
+  font-weight: 600 !important;
+}
+
+.shell-nav-pill__icon {
+  flex-shrink: 0;
+  color: #f3cf82;
+}
+
+.shell-nav-pill__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .shell-nav-pill__label {
+    display: none;
+  }
+  .shell-nav-pill {
+    width: 2.5rem;
+    padding: 0 !important;
+    justify-content: center;
+  }
+}
+
 .shell-nav--icons {
   gap: 0.28rem;
 }
@@ -253,26 +359,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   min-width: var(--shell-header-hit);
-  height: var(--shell-header-hit);
-  padding: 0 0.65rem;
-  border-radius: 10px;
-  font-size: 0.9375rem;
+  height: 2.5rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  font-size: 0.84rem;
   font-weight: 600;
   letter-spacing: 0.03em;
-  color: rgba(255, 255, 255, 0.96);
+  color: #fffbf4;
   text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(212, 168, 83, 0.62);
+  background: rgba(212, 168, 83, 0.16);
   box-shadow: none;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .shell-header-cart:hover {
   color: #fff;
-  border-color: rgba(255, 255, 255, 0.65);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: #f3cf82;
+  background: rgba(212, 168, 83, 0.28);
 }
 
 .shell-header-cart--active {
@@ -6272,14 +6378,15 @@
    ------------------------------------------------------------------ */
 
 .shell-subnav {
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(34, 21, 15, 0.94);
+  border-top: 1px solid rgba(212, 168, 83, 0.28);
+  border-bottom: 1px solid rgba(139, 69, 19, 0.14);
+  background: linear-gradient(180deg, #fffdf9 0%, #faf3e6 100%);
 }
 
 .shell-subnav__inner {
   max-width: 1320px;
   margin: 0 auto;
-  padding: 0 max(0.75rem, env(safe-area-inset-left));
+  padding: 0 max(0.85rem, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -6296,44 +6403,50 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  min-height: 2.35rem;
-  padding: 0.35rem 0.85rem;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
   font-family: var(--font-ui);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-decoration: none;
-  color: rgba(255, 249, 240, 0.88);
-  border-bottom: 2px solid transparent;
+  color: #4a2a1b;
+  border-bottom: 2.5px solid transparent;
   transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .shell-subnav__link:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: #8b4513;
+  background: rgba(139, 69, 19, 0.06);
 }
 
 .shell-subnav__link:focus-visible {
-  outline: 2px solid #d4a853;
+  outline: 2px solid #8b4513;
   outline-offset: -2px;
 }
 
+.shell-subnav__icon {
+  color: #b45309;
+  flex-shrink: 0;
+}
+
 .shell-subnav__link--featured {
-  color: #f3cf82;
+  color: #8b4513;
   font-weight: 700;
 }
 
 .shell-subnav__link--vendor {
   margin-left: auto;
-  color: #e2f5e6;
+  color: #166534;
 }
 
 .shell-subnav__link--active,
 .shell-subnav__link[aria-current="page"] {
-  color: #fff;
+  color: #8b4513;
   font-weight: 700;
-  border-bottom-color: #d4a853;
+  border-bottom-color: #8b4513;
 }
 
 .koskii-home {

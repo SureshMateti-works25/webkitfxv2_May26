@@ -14,14 +14,15 @@ type JsonHeaderProps = {
 };
 
 function IconGlyph({ name, className }: { name: string; className?: string }) {
-  if (name === "home") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8" /><path d="M5 10v10h14V10" /></svg>;
-  if (name === "explore") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
-  if (name === "search") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>;
-  if (name === "cart") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /><path d="M3 4h2l2.3 11.2a1 1 0 0 0 1 .8H19a1 1 0 0 0 1-.8L22 7H7" /></svg>;
-  if (name === "login") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></svg>;
-  if (name === "logout") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>;
-  if (name === "profile") return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
-  return <svg className={className} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9" /></svg>;
+  if (name === "home") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m3 10.5 9-7.5 9 7.5" /><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-5.5a1.5 1.5 0 0 1 3 0V21h4a1 1 0 0 0 1-1V9.5" /></svg>;
+  if (name === "explore") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.75" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.75" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.75" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.75" /></svg>;
+  if (name === "search") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7.5" /><path d="m20.5 20.5-4.2-4.2" /></svg>;
+  if (name === "cart") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8h12l1.2 11.2a1.6 1.6 0 0 1-1.6 1.8H6.4a1.6 1.6 0 0 1-1.6-1.8L6 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>;
+  if (name === "login") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M15 3h3.5A2.5 2.5 0 0 1 21 5.5v13a2.5 2.5 0 0 1-2.5 2.5H15" /><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /></svg>;
+  if (name === "logout") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5.5A2.5 2.5 0 0 1 3 18.5v-13A2.5 2.5 0 0 1 5.5 3H9" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>;
+  if (name === "profile") return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-1.5a4.5 4.5 0 0 0-4.5-4.5h-5A4.5 4.5 0 0 0 5 19.5V21" /><circle cx="12" cy="7.5" r="3.75" /></svg>;
+  if (name === "sparkle") return <svg className={className} width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1L12 2z" /></svg>;
+  return <svg className={className} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /></svg>;
 }
 
 function roleKey(auth: AuthState): "guest" | "shopper" | "vendor" | "admin" {
@@ -97,17 +98,30 @@ export function JsonHeader({
             to="/"
             className="shell-brand"
             onClick={() => setMobileOpen(false)}
-            aria-label={`${shell.app.name}, ${applicationTypeLabel}`}
+            aria-label={`${shell.app.name} ${applicationTypeLabel} — Home`}
           >
-            <img className="shell-brand-img" src={shell.brand.logoSrc} alt="" width={216} height={45} decoding="async" />
+            <span className="shell-brand-frame">
+              <img
+                className="shell-brand-img"
+                src={shell.brand.logoSrc}
+                alt=""
+                width={96}
+                height={62}
+                decoding="async"
+              />
+            </span>
             <span className="shell-brand-text">
               <span className="shell-brand-name">{shell.app.name}</span>
-              <span className="shell-brand-app-type">{applicationTypeLabel}</span>
+              <span className="shell-brand-subline">
+                <span className="shell-brand-app-type">{applicationTypeLabel}</span>
+                <span className="shell-brand-tagline-dot" aria-hidden="true">✦</span>
+                <span className="shell-brand-craft">Handloom Studio</span>
+              </span>
             </span>
           </Link>
         </div>
 
-        <nav className="shell-nav shell-nav--icons" aria-label="Primary">
+        <nav className="shell-nav shell-nav--luxury" aria-label="Primary">
           {centerNavWithoutCart.map((item) => {
             const to = resolveNavPath(item.path);
             const navEnd = to === "/vendor/products" ? false : to === "/";
@@ -119,20 +133,11 @@ export function JsonHeader({
                 title={item.label}
                 aria-label={item.label}
                 className={({ isActive }) =>
-                  ["shell-nav-icon-btn", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
+                  ["shell-nav-pill", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
                 }
               >
-                {item.path === "/cart" && cartQty > 0 ? (
-                  <span className="shell-nav-icon-stack" aria-hidden>
-                    <IconGlyph name={item.icon ?? "dot"} />
-                    <span className="shell-cart-badge">{cartQty > 99 ? "99+" : cartQty}</span>
-                  </span>
-                ) : (
-                  <IconGlyph name={item.icon ?? "dot"} />
-                )}
-                <span className="shell-brand-sr">
-                  {item.path === "/cart" && cartQty > 0 ? `${item.label}, ${cartQty} items` : item.label}
-                </span>
+                <IconGlyph name={item.icon ?? "dot"} className="shell-nav-pill__icon" />
+                <span className="shell-nav-pill__label">{item.label}</span>
               </NavLink>
             );
           })}
@@ -218,7 +223,8 @@ export function JsonHeader({
                 .join(" ")
             }
           >
-            Explore
+            <IconGlyph name="sparkle" className="shell-subnav__icon" />
+            <span>Explore</span>
           </NavLink>
           <NavLink
             to="/browse/silk"
