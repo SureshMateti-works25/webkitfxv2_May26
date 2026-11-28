@@ -76,11 +76,25 @@ function ThumbnailRail(props: {
   items: CatalogProductGalleryImage[];
   activeIndex: number;
   onSelect: (index: number) => void;
+  onStep?: (delta: number) => void;
+  prevAriaLabel?: string;
+  nextAriaLabel?: string;
   variant: "angle" | "color";
   getItemAriaLabel?: (index: number) => string | undefined;
 }) {
-  const { label, items, activeIndex, onSelect, variant, getItemAriaLabel } = props;
+  const {
+    label,
+    items,
+    activeIndex,
+    onSelect,
+    onStep,
+    prevAriaLabel,
+    nextAriaLabel,
+    variant,
+    getItemAriaLabel,
+  } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(false);
 
@@ -111,6 +125,15 @@ function ThumbnailRail(props: {
     };
   }, [items.length, updateScrollButtons]);
 
+  useEffect(() => {
+    if (activeIndex < 0) return;
+    const container = scrollRef.current;
+    const thumb = thumbRefs.current[activeIndex];
+    if (!container || !thumb) return;
+    const targetLeft = thumb.offsetLeft - container.clientWidth / 2 + thumb.clientWidth / 2;
+    container.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+  }, [activeIndex]);
+
   const scrollBy = useCallback((dx: number) => {
     scrollRef.current?.scrollBy({ left: dx, behavior: "smooth" });
   }, []);
@@ -118,17 +141,20 @@ function ThumbnailRail(props: {
   if (items.length === 0) return null;
 
   const labelText = label?.trim() ?? "";
+  const hasStepNav = Boolean(onStep) && items.length > 1;
+  const showPrev = hasStepNav || canScrollPrev;
+  const showNext = hasStepNav || canScrollNext;
 
   return (
     <div className={`pdp-storefront-rail pdp-storefront-rail--${variant}`}>
       {labelText ? <p className="pdp-storefront-rail__label">{labelText}</p> : null}
       <div className="pdp-storefront-rail__row">
-        {canScrollPrev ? (
+        {showPrev ? (
           <button
             type="button"
             className="pdp-storefront-rail__nav"
-            aria-label="Scroll thumbnails left"
-            onClick={() => scrollBy(-140)}
+            aria-label={prevAriaLabel ?? (onStep ? `Previous ${variant}` : "Scroll thumbnails left")}
+            onClick={() => (onStep ? onStep(-1) : scrollBy(-140))}
           >
             ‹
           </button>
@@ -137,6 +163,9 @@ function ThumbnailRail(props: {
           {items.map((img, i) => (
             <button
               key={`${variant}-${img.storageKey}-${img.role}-${i}`}
+              ref={(el) => {
+                thumbRefs.current[i] = el;
+              }}
               type="button"
               role="listitem"
               className={
@@ -151,12 +180,12 @@ function ThumbnailRail(props: {
             </button>
           ))}
         </div>
-        {canScrollNext ? (
+        {showNext ? (
           <button
             type="button"
             className="pdp-storefront-rail__nav"
-            aria-label="Scroll thumbnails right"
-            onClick={() => scrollBy(140)}
+            aria-label={nextAriaLabel ?? (onStep ? `Next ${variant}` : "Scroll thumbnails right")}
+            onClick={() => (onStep ? onStep(1) : scrollBy(140))}
           >
             ›
           </button>
@@ -246,6 +275,17 @@ function SkuMatrixProductGallery({
     [anglesForSku.length]
   );
 
+  const goColor = useCallback(
+    (delta: number) => {
+      if (facets.length <= 1) return;
+      const cur = bottomActive >= 0 ? bottomActive : 0;
+      const next = (cur + delta + facets.length) % facets.length;
+      const f = facets[next];
+      if (f) setSelectedSkuId(f.skuId);
+    },
+    [bottomActive, facets]
+  );
+
   const selectedSkuCode = facets.find((f) => f.skuId === selectedSkuId)?.skuCode ?? "";
 
   useEffect(() => {
@@ -277,6 +317,9 @@ function SkuMatrixProductGallery({
           items={anglesForSku}
           activeIndex={safeAngleIdx}
           onSelect={(i) => setAngleIdx(i)}
+          onStep={anglesForSku.length > 1 ? goMain : undefined}
+          prevAriaLabel="Previous angle"
+          nextAriaLabel="Next angle"
           getItemAriaLabel={(i) => {
             const r = anglesForSku[i]?.role?.trim();
             return r ? `View ${r} (${i + 1} of ${anglesForSku.length})` : `View ${i + 1} of ${anglesForSku.length}`;
@@ -299,22 +342,22 @@ function SkuMatrixProductGallery({
         >
           Full screen
         </button>
-        {anglesForSku.length > 1 ? (
+        {anglesForSku.length > 1 || facets.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
-            onClick={() => goMain(-1)}
-            aria-label="Previous image"
+            onClick={() => (anglesForSku.length > 1 ? goMain(-1) : goColor(-1))}
+            aria-label={anglesForSku.length > 1 ? "Previous image" : "Previous colour"}
           >
             ‹
           </button>
         ) : null}
-        {anglesForSku.length > 1 ? (
+        {anglesForSku.length > 1 || facets.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
-            onClick={() => goMain(1)}
-            aria-label="Next image"
+            onClick={() => (anglesForSku.length > 1 ? goMain(1) : goColor(1))}
+            aria-label={anglesForSku.length > 1 ? "Next image" : "Next colour"}
           >
             ›
           </button>
@@ -387,6 +430,9 @@ function SkuMatrixProductGallery({
             const f = facets[j];
             if (f) setSelectedSkuId(f.skuId);
           }}
+          onStep={goColor}
+          prevAriaLabel="Previous colour"
+          nextAriaLabel="Next colour"
           getItemAriaLabel={(i) => {
             const code = facets[i]?.skuCode ?? "";
             return code ? `Show photos for ${code}` : `Colour option ${i + 1}`;
@@ -572,6 +618,13 @@ function LegacyProductStorefrontGallery({
           items={colors}
           activeIndex={bottomActive}
           onSelect={(j) => setMainIdx(angles.length + j)}
+          onStep={(delta) => {
+            const cur = bottomActive >= 0 ? bottomActive : 0;
+            const next = (cur + delta + colors.length) % colors.length;
+            setMainIdx(angles.length + next);
+          }}
+          prevAriaLabel="Previous colour"
+          nextAriaLabel="Next colour"
         />
       ) : null}
     </div>
