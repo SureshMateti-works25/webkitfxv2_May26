@@ -328,8 +328,16 @@ export function VendorProductEditPage() {
       ? (workspace.core as { productTypeId?: string }).productTypeId ?? ""
       : ""
   );
+  const appLookupForTypeCheck = applicationLookupValueIdFromProductTypeId(
+    productTypeIdStr,
+    applicationTypeRows
+  );
   const showSareeTypeForm =
-    productTypeIdStr.toLowerCase().includes("saree") || productTypeIdStr === "pt_saree";
+    productTypeIdStr.toLowerCase().includes("saree") ||
+    productTypeIdStr === "pt_saree" ||
+    productTypeIdStr === "app_sr" ||
+    appLookupForTypeCheck === "app_sr" ||
+    appLookupForTypeCheck === CATALOG_PRODUCT_TYPE_ID;
 
   if (auth.status !== "signedIn") return <Navigate to="/login" replace />;
   if (auth.role !== "vendor") return <Navigate to="/" replace />;
@@ -575,8 +583,11 @@ export function VendorProductEditPage() {
               setSaving(true);
               setError(null);
               try {
+                const rawDesc = getAtPath(values, "commerce.description");
+                const description = typeof rawDesc === "string" ? rawDesc : "";
                 await putVendorProductWorkspace(token, productId, {
                   core: corePayloadFromForm(values, applicationTypeRows),
+                  commercePatch: { description },
                 });
                 await loadWorkspace();
                 flash("Product section saved.");
@@ -1201,9 +1212,8 @@ export function VendorProductEditPage() {
           <>
             {!showSareeTypeForm ? (
               <p className="vendor-workspace-section__hint">
-                Set <strong>Product type id</strong> to something containing &ldquo;saree&rdquo; (e.g.{" "}
-                <code>pt_saree</code>) on the Product tab to edit saree-specific fields, or extend JSON forms for
-                other <code>productTypes</code> from the catalog domain model.
+                Set <strong>Application type</strong> to <strong>Sarees</strong> (<code>app_sr</code> /{" "}
+                <code>pt_saree</code>) on the Product tab to edit saree-specific specifications.
               </p>
             ) : null}
             {showSareeTypeForm ? (

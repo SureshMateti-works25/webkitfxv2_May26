@@ -58,7 +58,9 @@ public sealed record ProductDetailDto(
     IReadOnlyList<SkuGalleryFacetDto> SkuGalleryFacets,
     string? ProductTypeId,
     ProductSpecDto? ProductSpec,
-    IReadOnlyList<StorefrontSkuDto> StorefrontSkus);
+    IReadOnlyList<StorefrontSkuDto> StorefrontSkus,
+    string? Description = null,
+    IReadOnlyDictionary<string, string>? TypeAttributes = null);
 
 public sealed record ProductCommentDto(
     string Id,

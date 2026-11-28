@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { ProductStorefrontGallery, type ProductStorefrontWhatsappProps } from "../components/ProductStorefrontGallery.js";
+import { ProductDescriptionAndSpecs } from "../components/ProductDescriptionAndSpecs.js";
 import { ProductImageFullView } from "../components/ProductImageFullView.js";
 import { ProductCardPrices } from "../components/ProductCardPrices.js";
 import productDetailScreen from "../config/screens/product-detail.json";
@@ -239,6 +240,7 @@ export function VendorProductStorefrontPage() {
               </div>
             ) : null}
           </dl>
+          <ProductDescriptionAndSpecs product={product} />
           {product.skuGalleryFacets.length > 0 &&
           product.gallery.some((g) => (g.skuId ?? "").trim().length > 0) ? (
             <p className="pdp-page__gallery-note">

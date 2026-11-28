@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Commerce.Api.Data;
 using Commerce.Api.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -192,6 +193,7 @@ public static class CatalogProductDetailAssembler
             compactCard: false);
 
         var productSpec = CommerceProductSpecReader.Read(row.CommerceJson);
+        var (description, typeAttributes) = ReadDescriptionAndTypeAttributes(row.CommerceJson);
 
         return new ProductDetailDto(
             row.Id,
@@ -216,6 +218,51 @@ public static class CatalogProductDetailAssembler
             skuGalleryFacets,
             row.ProductTypeId,
             productSpec,
-            storefrontSkus);
+            storefrontSkus,
+            description,
+            typeAttributes);
+    }
+
+    private static (string? Description, IReadOnlyDictionary<string, string>? TypeAttributes) ReadDescriptionAndTypeAttributes(
+        string? commerceJson)
+    {
+        if (string.IsNullOrWhiteSpace(commerceJson))
+            return (null, null);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(commerceJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return (null, null);
+
+            string? description = null;
+            if (doc.RootElement.TryGetProperty("description", out var descEl) && descEl.ValueKind == JsonValueKind.String)
+            {
+                var d = descEl.GetString()?.Trim();
+                if (!string.IsNullOrEmpty(d))
+                    description = d;
+            }
+
+            Dictionary<string, string>? typeAttributes = null;
+            if (doc.RootElement.TryGetProperty("typeAttributes", out var taEl) && taEl.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in taEl.EnumerateObject())
+                {
+                    if (prop.Value.ValueKind != JsonValueKind.String)
+                        continue;
+                    var val = prop.Value.GetString()?.Trim();
+                    if (string.IsNullOrEmpty(val))
+                        continue;
+                    typeAttributes ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                    typeAttributes[prop.Name] = val;
+                }
+            }
+
+            return (description, typeAttributes);
+        }
+        catch (JsonException)
+        {
+            return (null, null);
+        }
     }
 }

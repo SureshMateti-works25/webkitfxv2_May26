@@ -15,7 +15,8 @@
           { "type": "field", "fieldId": "status" },
           { "type": "field", "fieldId": "applicationTypeId" },
           { "type": "field", "fieldId": "productDepartmentId" },
-          { "type": "field", "fieldId": "productCategoryId" }
+          { "type": "field", "fieldId": "productCategoryId" },
+          { "type": "field", "fieldId": "description" }
         ]
       },
       {
@@ -77,6 +78,17 @@
       "description": "Primary storefront category.",
       "default": "",
       "props": { "options": [] }
+    },
+    "description": {
+      "binding": "commerce.description",
+      "widget": "textarea",
+      "label": "Description / highlights",
+      "description": "One bullet or line per highlight (weave, zari, border, pallu, blouse piece). Shown on the product page.",
+      "default": "",
+      "props": {
+        "rows": 5,
+        "placeholder": "🌺 Banarasi Daibal Semi Chiniya Soft Silk Saree\n🌺 Full body golden zari weaving striped design\n🌺 Golden zari weaving contrast double side small border\n🌺 Contrast designer pallu\n🌺 With contrast plain with border blouse"
+      }
     },
     "currency": {
       "binding": "core.currency",

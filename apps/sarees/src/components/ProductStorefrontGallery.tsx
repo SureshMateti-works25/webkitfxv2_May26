@@ -195,6 +195,50 @@ function ThumbnailRail(props: {
   );
 }
 
+function MainFrameColorNav({
+  currentIndex,
+  total,
+  onStepColor,
+}: {
+  currentIndex: number;
+  total: number;
+  onStepColor: (delta: number) => void;
+}) {
+  if (total <= 1) return null;
+  const displayIdx = currentIndex >= 0 ? currentIndex + 1 : 1;
+  return (
+    <div className="product-storefront-gallery__color-nav" role="group" aria-label="Switch colour">
+      <button
+        type="button"
+        className="product-storefront-gallery__color-btn"
+        aria-label="Previous colour"
+        title="Previous colour (Up arrow)"
+        onClick={(e) => {
+          e.stopPropagation();
+          onStepColor(-1);
+        }}
+      >
+        ▲
+      </button>
+      <span className="product-storefront-gallery__color-count" aria-live="polite">
+        {displayIdx}/{total}
+      </span>
+      <button
+        type="button"
+        className="product-storefront-gallery__color-btn"
+        aria-label="Next colour"
+        title="Next colour (Down arrow)"
+        onClick={(e) => {
+          e.stopPropagation();
+          onStepColor(1);
+        }}
+      >
+        ▼
+      </button>
+    </div>
+  );
+}
+
 function SkuMatrixProductGallery({
   product,
   facets,
@@ -342,26 +386,39 @@ function SkuMatrixProductGallery({
         >
           Full screen
         </button>
-        {anglesForSku.length > 1 || facets.length > 1 ? (
+        {anglesForSku.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
-            onClick={() => (anglesForSku.length > 1 ? goMain(-1) : goColor(-1))}
-            aria-label={anglesForSku.length > 1 ? "Previous image" : "Previous colour"}
+            onClick={(e) => {
+              e.stopPropagation();
+              goMain(-1);
+            }}
+            aria-label="Previous angle"
+            title="Previous angle (Left arrow)"
           >
             ‹
           </button>
         ) : null}
-        {anglesForSku.length > 1 || facets.length > 1 ? (
+        {anglesForSku.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
-            onClick={() => (anglesForSku.length > 1 ? goMain(1) : goColor(1))}
-            aria-label={anglesForSku.length > 1 ? "Next image" : "Next colour"}
+            onClick={(e) => {
+              e.stopPropagation();
+              goMain(1);
+            }}
+            aria-label="Next angle"
+            title="Next angle (Right arrow)"
           >
             ›
           </button>
         ) : null}
+        <MainFrameColorNav
+          currentIndex={bottomActive}
+          total={facets.length}
+          onStepColor={goColor}
+        />
         <div
           className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
           onClick={() =>
@@ -371,6 +428,26 @@ function SkuMatrixProductGallery({
             )
           }
           onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" && anglesForSku.length > 1) {
+              e.preventDefault();
+              goMain(-1);
+              return;
+            }
+            if (e.key === "ArrowRight" && anglesForSku.length > 1) {
+              e.preventDefault();
+              goMain(1);
+              return;
+            }
+            if (e.key === "ArrowUp" && facets.length > 1) {
+              e.preventDefault();
+              goColor(-1);
+              return;
+            }
+            if (e.key === "ArrowDown" && facets.length > 1) {
+              e.preventDefault();
+              goColor(1);
+              return;
+            }
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               onRequestFullView(
@@ -486,12 +563,23 @@ function LegacyProductStorefrontGallery({
   const topActive = safeIdx < angles.length ? safeIdx : -1;
   const bottomActive = safeIdx >= angles.length ? safeIdx - angles.length : -1;
 
-  const goMain = useCallback(
+  const goAngle = useCallback(
     (delta: number) => {
-      if (unified.length === 0) return;
-      setMainIdx((i) => (i + delta + unified.length) % unified.length);
+      if (angles.length <= 1) return;
+      const cur = topActive >= 0 ? topActive : 0;
+      setMainIdx((cur + delta + angles.length) % angles.length);
     },
-    [unified.length]
+    [angles.length, topActive]
+  );
+
+  const goLegacyColor = useCallback(
+    (delta: number) => {
+      if (colors.length <= 1) return;
+      const cur = bottomActive >= 0 ? bottomActive : 0;
+      const next = (cur + delta + colors.length) % colors.length;
+      setMainIdx(angles.length + next);
+    },
+    [angles.length, bottomActive, colors.length]
   );
 
   const legacySkuDetail = useMemo((): StorefrontGallerySkuDetail => {
@@ -526,7 +614,15 @@ function LegacyProductStorefrontGallery({
   return (
     <div className="product-storefront-gallery">
       {angles.length > 0 && (angles.length > 1 || colors.length > 0) ? (
-        <ThumbnailRail variant="angle" items={angles} activeIndex={topActive} onSelect={(i) => setMainIdx(i)} />
+        <ThumbnailRail
+          variant="angle"
+          items={angles}
+          activeIndex={topActive}
+          onSelect={(i) => setMainIdx(i)}
+          onStep={angles.length > 1 ? goAngle : undefined}
+          prevAriaLabel="Previous angle"
+          nextAriaLabel="Next angle"
+        />
       ) : null}
 
       <div className="product-storefront-gallery__frame">
@@ -541,30 +637,63 @@ function LegacyProductStorefrontGallery({
         >
           Full screen
         </button>
-        {unified.length > 1 ? (
+        {angles.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
-            onClick={() => goMain(-1)}
-            aria-label="Previous image"
+            onClick={(e) => {
+              e.stopPropagation();
+              goAngle(-1);
+            }}
+            aria-label="Previous angle"
+            title="Previous angle (Left arrow)"
           >
             ‹
           </button>
         ) : null}
-        {unified.length > 1 ? (
+        {angles.length > 1 ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
-            onClick={() => goMain(1)}
-            aria-label="Next image"
+            onClick={(e) => {
+              e.stopPropagation();
+              goAngle(1);
+            }}
+            aria-label="Next angle"
+            title="Next angle (Right arrow)"
           >
             ›
           </button>
         ) : null}
+        <MainFrameColorNav
+          currentIndex={bottomActive}
+          total={colors.length}
+          onStepColor={goLegacyColor}
+        />
         <div
           className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
           onClick={() => onRequestFullView(fullViewGalleryIndex)}
           onKeyDown={(e) => {
+            if (e.key === "ArrowLeft" && angles.length > 1) {
+              e.preventDefault();
+              goAngle(-1);
+              return;
+            }
+            if (e.key === "ArrowRight" && angles.length > 1) {
+              e.preventDefault();
+              goAngle(1);
+              return;
+            }
+            if (e.key === "ArrowUp" && colors.length > 1) {
+              e.preventDefault();
+              goLegacyColor(-1);
+              return;
+            }
+            if (e.key === "ArrowDown" && colors.length > 1) {
+              e.preventDefault();
+              goLegacyColor(1);
+              return;
+            }
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               onRequestFullView(fullViewGalleryIndex);
@@ -618,11 +747,7 @@ function LegacyProductStorefrontGallery({
           items={colors}
           activeIndex={bottomActive}
           onSelect={(j) => setMainIdx(angles.length + j)}
-          onStep={(delta) => {
-            const cur = bottomActive >= 0 ? bottomActive : 0;
-            const next = (cur + delta + colors.length) % colors.length;
-            setMainIdx(angles.length + next);
-          }}
+          onStep={goLegacyColor}
           prevAriaLabel="Previous colour"
           nextAriaLabel="Next colour"
         />

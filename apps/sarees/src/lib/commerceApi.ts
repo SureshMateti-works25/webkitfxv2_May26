@@ -522,6 +522,10 @@ export type CatalogProductDetail = CatalogProductCard & {
   skuCodes: string[];
   /** SKUs that have gallery media; when present with skuId on gallery rows, PDP uses colour → angle matrix. */
   skuGalleryFacets: SkuGalleryFacet[];
+  /** Multi-line storefront product description / highlights (`commerce.description`). */
+  description: string | null;
+  /** Type-specific attribute map (`commerce.typeAttributes`, e.g. saree weave/zari/blouse specs). */
+  typeAttributes: Record<string, string> | null;
 };
 
 export type ProductEngagementComment = {
@@ -707,6 +711,17 @@ function normalizeSkuCodes(raw: unknown): string[] {
   return out;
 }
 
+function normalizeTypeAttributes(raw: unknown): Record<string, string> | null {
+  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v !== "string") continue;
+    const t = v.trim();
+    if (t) out[k] = t;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export function normalizeCatalogProductDetail(row: Record<string, unknown>): CatalogProductDetail {
   const base = normalizeCatalogProductCard(row);
   const gallery = normalizeGalleryArray(row.gallery ?? row.Gallery);
@@ -729,6 +744,8 @@ export function normalizeCatalogProductDetail(row: Record<string, unknown>): Cat
     primaryCategorySlug: optionalStringField(row, "primaryCategorySlug", "PrimaryCategorySlug"),
     skuCodes: normalizeSkuCodes(row.skuCodes ?? row.SkuCodes),
     skuGalleryFacets: normalizeSkuGalleryFacets(row.skuGalleryFacets ?? row.SkuGalleryFacets),
+    description: optionalStringField(row, "description", "Description"),
+    typeAttributes: normalizeTypeAttributes(row.typeAttributes ?? row.TypeAttributes),
   };
 }
 
@@ -950,6 +967,8 @@ export async function resolveCatalogProductDetail(lookupKey: string): Promise<Ca
     primaryCategorySlug: null,
     skuCodes: card.skuCodes?.length ? [...card.skuCodes] : [],
     skuGalleryFacets: [],
+    description: null,
+    typeAttributes: null,
   };
 }
 

@@ -3075,6 +3075,47 @@
   color: var(--nistta-header-ink);
 }
 
+.pdp-page__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(107, 93, 82, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.pdp-page__section-heading {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nistta-ink-muted);
+}
+
+.pdp-page__highlight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--nistta-header-ink);
+}
+
+.pdp-page__specs .pdp-page__meta-block {
+  margin: 0;
+}
+
+.pdp-page__specs .pdp-page__meta-row {
+  grid-template-columns: 8.5rem 1fr;
+}
+
 .pdp-page__gallery-note {
   font-size: 0.8125rem;
   color: var(--nistta-ink-muted);
@@ -3175,6 +3216,52 @@
 .product-storefront-gallery__nav--next {
   right: 0;
   border-radius: 8px 0 0 8px;
+}
+
+.product-storefront-gallery__color-nav {
+  position: absolute;
+  top: 2.6rem;
+  right: 0.5rem;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(6px);
+}
+
+.product-storefront-gallery__color-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.65rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.product-storefront-gallery__color-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.product-storefront-gallery__color-count {
+  font-family: var(--font-ui);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.92);
+  padding: 0.05rem 0.25rem;
+  user-select: none;
 }
 
 .product-storefront-gallery__hit {

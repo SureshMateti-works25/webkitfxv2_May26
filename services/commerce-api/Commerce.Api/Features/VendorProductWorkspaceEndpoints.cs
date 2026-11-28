@@ -273,6 +273,8 @@ public static class VendorProductWorkspaceEndpoints
             product.CommerceJson = merged;
         }
 
+        product.SearchText = BuildSearchText(product.TitleDisplay, product.CommerceJson);
+
         if (body.CollectionIds is not null)
         {
             var existing = await db.CollectionItems.Where(ci => ci.ProductId == productId).ToListAsync(ct);
@@ -539,7 +541,46 @@ public static class VendorProductWorkspaceEndpoints
             ["note"] = "Order summaries will appear when the order pipeline is wired.",
             ["recentIds"] = new JsonArray()
         };
+        root["description"] ??= "";
         root["typeAttributes"] ??= new JsonObject();
+    }
+
+    private static string BuildSearchText(string titleDisplay, string? commerceJson)
+    {
+        var parts = new List<string> { titleDisplay.Trim() };
+        if (!string.IsNullOrWhiteSpace(commerceJson))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(commerceJson);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    if (doc.RootElement.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String)
+                    {
+                        var ds = d.GetString()?.Trim();
+                        if (!string.IsNullOrEmpty(ds))
+                            parts.Add(ds);
+                    }
+                    if (doc.RootElement.TryGetProperty("typeAttributes", out var ta) && ta.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var prop in ta.EnumerateObject())
+                        {
+                            if (prop.Value.ValueKind == JsonValueKind.String)
+                            {
+                                var vs = prop.Value.GetString()?.Trim();
+                                if (!string.IsNullOrEmpty(vs))
+                                    parts.Add(vs);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                /* keep title only */
+            }
+        }
+        return string.Join(" ", parts).ToLowerInvariant();
     }
 
     private static string MergeCommerceJson(string? existing, JsonElement patch)
