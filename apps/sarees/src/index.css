@@ -7,15 +7,21 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Slightly compact scale — reads closer to NISTTA product UI */
-  font-size: 15px;
 }
 
 body {
   margin: 0;
-  font-family: "DM Sans", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", "DM Sans", system-ui, sans-serif;
+  font-size: 1.02rem;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 /* JsonForm — sareeapp_v2 primary #8b4513 + soft focus ring (dark form theme unchanged). */

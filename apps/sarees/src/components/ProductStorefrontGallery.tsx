@@ -465,6 +465,7 @@ function SkuMatrixProductGallery({
             storageKey={mainSlide.storageKey}
             alt={title}
             mediaClassName="product-storefront-gallery__media"
+            priority="high"
           />
         </div>
         <ProductImageOverlays indicators={imageIndicators} variant="detail" />
@@ -708,6 +709,7 @@ function LegacyProductStorefrontGallery({
             storageKey={mainSlide.storageKey}
             alt={title}
             mediaClassName="product-storefront-gallery__media"
+            priority="high"
           />
         </div>
         <ProductImageOverlays indicators={imageIndicators} variant="detail" />

@@ -10,27 +10,25 @@
   display: flex;
   flex-direction: column;
   font-family: var(--font-ui);
-  font-size: 0.9333rem; /* 14px at html 15px — matches sareeapp_v2 body scale */
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.65;
   color: var(--nistta-ink);
   background: var(--nistta-cream);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  /*
-   * sareeapp_v2 tokens: --clr-primary #8b4513, --clr-bg #faf8f5, --clr-text #1c1410, --clr-gold #d4a853
-   */
-  --nistta-header: #8b4513;
-  --nistta-header-deep: #7a3b10;
-  --nistta-header-ink: #2d1810;
-  --nistta-cream: #faf8f5;
-  --nistta-cream-muted: #f7f4f0;
-  --nistta-cream-bar: #f0ebe4;
-  --nistta-ink: #1c1410;
-  --nistta-ink-muted: #5c4a38;
-  --nistta-purple: #8a56d1;
-  --nistta-green: #2d7a3a;
-  --nistta-gold: #d4a853;
+  /* Natural Indian handloom palette — accessible >= 4.5:1 text & >= 3:1 UI boundary contrast */
+  --nistta-header: #7c3a14;
+  --nistta-header-deep: #5e2a0d;
+  --nistta-header-ink: #24140d;
+  --nistta-cream: #fbf8f3;
+  --nistta-cream-muted: #f3ede3;
+  --nistta-cream-bar: #ebe2d4;
+  --nistta-ink: #1a120d;
+  --nistta-ink-muted: #524034;
+  --nistta-purple: #6b3fa0;
+  --nistta-green: #245c38;
+  --nistta-gold: #c9973b;
 
   --theme-focus: var(--nistta-gold);
   --theme-link: var(--nistta-header);
@@ -1873,8 +1871,9 @@
 }
 
 .storefront-product-card__media {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
+  background: var(--nistta-cream-muted);
 }
 
 .storefront-product-card__media .catalog-thumb,
@@ -1903,6 +1902,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center 18%;
 }
 
 /* Product media overlays (cards + PDP) — badges + gallery dots on PDP */
@@ -2303,19 +2303,20 @@
 }
 
 .storefront-product-card__body {
-  padding: 0.6rem 0.75rem 0.75rem;
+  padding: 0.85rem 0.9rem 0.9rem;
 }
 
 .storefront-product-card .product-card-prices {
-  margin-top: 0.15rem;
+  margin-top: 0.25rem;
 }
 
 .storefront-product-card__title {
-  margin: 0 0 0.25rem;
-  font-family: var(--font-ui);
-  font-size: 0.8125rem;
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
   color: var(--nistta-header-ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -2326,14 +2327,14 @@
 /* Shared product card pricing (storefront + vendor + PDP) */
 .product-card-prices {
   margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.35;
+  font-size: 0.92rem;
+  line-height: 1.4;
   color: var(--nistta-ink-muted);
 }
 
 .product-card-prices--detail {
-  font-size: 0.9375rem;
-  margin-bottom: 0.75rem;
+  font-size: 1.32rem;
+  margin-bottom: 0.85rem;
 }
 
 .product-card-prices__offer {
@@ -2923,19 +2924,15 @@
 }
 
 .pdp-screen-header {
-  position: sticky;
-  top: calc(var(--shell-header-hit) + 0.35rem);
-  z-index: 12;
-  margin: 0 0 0.55rem;
-  padding: 0.75rem clamp(0.75rem, 1.8vw, 1.15rem);
-  border-radius: 14px;
-  border: 1px solid rgba(107, 93, 82, 0.16);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(250, 248, 245, 0.97) 100%);
-  box-shadow: 0 10px 28px -20px rgba(15, 23, 42, 0.35);
+  position: static;
+  margin: 0 0 0.9rem;
+  padding: 0.65rem clamp(0.85rem, 1.8vw, 1.25rem);
+  border-radius: 12px;
+  border: 1px solid rgba(107, 93, 82, 0.2);
+  background: linear-gradient(180deg, #fffdf9 0%, var(--nistta-cream-muted) 100%);
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 
 .pdp-screen-header__copy {
@@ -3058,35 +3055,38 @@
 
 .pdp-page__layout--storefront {
   align-items: start;
-  margin-top: -0.2rem;
+  margin-top: 0;
 }
 
-@media (min-width: 720px) {
+@media (min-width: 820px) {
   .pdp-page__layout--storefront {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(1rem, 2.6vw, 2.35rem);
+    grid-template-columns: minmax(0, 1.38fr) minmax(21rem, 0.92fr);
+    gap: clamp(1.25rem, 2.8vw, 2.5rem);
     align-items: start;
   }
 }
 
 .pdp-page__copy--storefront {
-  background: #fff;
-  border-radius: 16px;
-  border: 1px solid rgba(107, 93, 82, 0.14);
-  box-shadow: 0 12px 40px -28px rgba(15, 23, 42, 0.35);
-  padding: 1.25rem clamp(1rem, 2vw, 1.75rem) 1.5rem;
+  background: #fffdf9;
+  border-radius: 18px;
+  border: 1px solid rgba(107, 93, 82, 0.2);
+  box-shadow: 0 14px 40px -28px rgba(26, 18, 13, 0.28);
+  padding: 1.5rem clamp(1.15rem, 2.2vw, 2rem) 1.75rem;
 }
 
 .pdp-page__title--hero {
-  font-size: clamp(1.5rem, 3.5vw, 2rem);
-  letter-spacing: 0.02em;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.6vw, 2.65rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
 }
 
 .pdp-page__vendor-name {
-  margin: -0.2rem 0 0.65rem;
-  font-size: 0.8125rem;
+  margin: -0.15rem 0 0.75rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--nistta-ink-muted);
 }
@@ -3160,15 +3160,16 @@
 }
 
 .pdp-page__meta-block {
-  margin: 0 0 1rem;
-  font-size: 0.8125rem;
+  margin: 0 0 1.15rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
 }
 
 .pdp-page__meta-row {
   display: grid;
-  grid-template-columns: 6.75rem 1fr;
-  gap: 0.35rem 0.75rem;
-  margin-bottom: 0.35rem;
+  grid-template-columns: 8.25rem 1fr;
+  gap: 0.4rem 0.85rem;
+  margin-bottom: 0.45rem;
 }
 
 .pdp-page__meta-row dt {
@@ -3181,27 +3182,28 @@
   margin: 0;
   word-break: break-word;
   color: var(--nistta-header-ink);
+  font-weight: 500;
 }
 
 .pdp-page__details {
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
-  margin: 0 0 1rem;
-  padding: 0.85rem 0.95rem;
-  border-radius: 12px;
-  border: 1px solid rgba(107, 93, 82, 0.14);
-  background: rgba(255, 255, 255, 0.72);
+  gap: 1.1rem;
+  margin: 0 0 1.2rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 14px;
+  border: 1px solid rgba(107, 93, 82, 0.2);
+  background: var(--nistta-cream);
 }
 
 .pdp-page__section-heading {
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.55rem;
   font-family: var(--font-ui);
-  font-size: 0.75rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--nistta-ink-muted);
+  color: var(--nistta-header);
 }
 
 .pdp-page__highlight-list {
@@ -3210,10 +3212,14 @@
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
+  gap: 0.45rem;
+  font-size: 1.02rem;
+  line-height: 1.58;
   color: var(--nistta-header-ink);
+}
+
+.pdp-page__highlight-item {
+  text-wrap: pretty;
 }
 
 .pdp-page__specs .pdp-page__meta-block {
@@ -3221,14 +3227,15 @@
 }
 
 .pdp-page__specs .pdp-page__meta-row {
-  grid-template-columns: 8.5rem 1fr;
+  grid-template-columns: 9.5rem 1fr;
 }
 
 .pdp-page__gallery-note {
-  font-size: 0.8125rem;
+  font-size: 0.92rem;
   color: var(--nistta-ink-muted);
-  margin: 0 0 0.75rem;
-  line-height: 1.45;
+  margin: 0 0 0.85rem;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 .pdp-page__gallery-note-label {
@@ -3239,12 +3246,21 @@
 .product-storefront-gallery {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.7rem;
   width: 100%;
   min-height: 0;
-  /* Fixed column height so top rail + main + bottom rail stay on screen together */
-  height: min(72vh, 760px);
-  max-height: min(72vh, 760px);
+  height: clamp(32rem, 84vh, 56rem);
+  max-height: none;
+}
+
+@media (max-width: 819px) {
+  .product-storefront-gallery {
+    height: auto;
+  }
+
+  .product-storefront-gallery__frame {
+    min-height: clamp(22rem, 68vh, 36rem);
+  }
 }
 
 .product-storefront-gallery--empty {
@@ -3433,7 +3449,7 @@
 .pdp-storefront-rail__label {
   margin: 0;
   font-family: var(--font-ui);
-  font-size: 0.6875rem;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3443,31 +3459,36 @@
 .pdp-storefront-rail__row {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 
 .pdp-storefront-rail__nav {
   flex-shrink: 0;
-  width: 1.75rem;
-  height: 2.5rem;
-  border: 1px solid rgba(107, 93, 82, 0.22);
-  border-radius: 8px;
+  width: 2rem;
+  height: 3rem;
+  border: 1px solid rgba(107, 93, 82, 0.32);
+  border-radius: 10px;
   background: #fff;
   color: var(--nistta-header-ink);
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   line-height: 1;
   cursor: pointer;
   padding: 0;
 }
 
 .pdp-storefront-rail__nav:hover {
-  border-color: rgba(107, 93, 82, 0.45);
+  border-color: rgba(107, 93, 82, 0.52);
   background: var(--nistta-cream-muted);
+}
+
+.pdp-storefront-rail__nav:focus-visible {
+  outline: 2px solid var(--theme-focus);
+  outline-offset: 2px;
 }
 
 .pdp-storefront-rail__scroll {
   display: flex;
-  gap: 0.45rem;
+  gap: 0.5rem;
   overflow-x: auto;
   scroll-behavior: smooth;
   padding: 0.2rem 0;
@@ -3478,10 +3499,10 @@
 
 .pdp-storefront-rail__thumb {
   flex-shrink: 0;
-  width: 3.35rem;
-  height: 3.35rem;
-  border-radius: 10px;
-  border: 2px solid transparent;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 12px;
+  border: 2px solid rgba(107, 93, 82, 0.18);
   padding: 0;
   overflow: hidden;
   cursor: pointer;
@@ -3490,8 +3511,10 @@
 }
 
 .pdp-storefront-rail__thumb--active {
-  border-color: var(--nistta-header-ink);
-  box-shadow: 0 0 0 1px rgba(92, 61, 46, 0.25);
+  border-color: var(--nistta-header);
+  outline: 2px solid rgba(124, 58, 20, 0.3);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px rgba(124, 58, 20, 0.28);
 }
 
 .pdp-storefront-rail__thumb .catalog-thumb,
@@ -6956,4 +6979,40 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+/* Improved multi-line legibility & Forced Colors accessibility support */
+.koskii-hero__subtitle,
+.koskii-partner-band__text,
+.pdp-page__note,
+.screen-prose p {
+  text-wrap: pretty;
+}
+
+@media (forced-colors: active) {
+  .shell-header,
+  .shell-subnav,
+  .pdp-storefront-rail,
+  .pdp-page__copy--storefront,
+  .pdp-page__details,
+  .koskii-cat-card,
+  .koskii-pill,
+  .search-page__top-bar,
+  .search-page__form-panel {
+    border: 1px solid CanvasText;
+  }
+
+  .shell-subnav__link--active,
+  .shell-subnav__link[aria-current="page"],
+  .pdp-storefront-rail__thumb--active,
+  .koskii-hero__marker[aria-current="true"] .koskii-hero__marker-dot {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .shell-brand-name {
+    -webkit-text-fill-color: CanvasText;
+    color: CanvasText;
+    background: none;
+  }
 }
