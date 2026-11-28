@@ -87,7 +87,8 @@ internal static class CatalogCategoryScope
             {
                 var cat = allCats.FirstOrDefault(c => c.Id == categoryId);
                 if (cat is null) continue;
-                if (!IsAllowedCategoryParent(cat.ParentValueId, allowedDepartmentIds, allowedApplicationTypeIds)
+                if (!string.IsNullOrEmpty(cat.ParentValueId)
+                    && !IsAllowedCategoryParent(cat.ParentValueId, allowedDepartmentIds, allowedApplicationTypeIds)
                     && (allowedDepartmentIds.Count > 0 || allowedApplicationTypeIds.Count > 0))
                     continue;
                 scope.Add(categoryId);
@@ -153,7 +154,8 @@ internal static class CatalogCategoryScope
                 continue;
             }
 
-            if (!IsAllowedCategoryParent(cat.ParentValueId, allowedDepartmentIds, allowedApplicationTypeIds))
+            if (!string.IsNullOrEmpty(cat.ParentValueId)
+                && !IsAllowedCategoryParent(cat.ParentValueId, allowedDepartmentIds, allowedApplicationTypeIds))
                 scope.Remove(id);
         }
     }
