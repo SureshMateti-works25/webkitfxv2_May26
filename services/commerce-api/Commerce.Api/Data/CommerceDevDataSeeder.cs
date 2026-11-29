@@ -458,7 +458,14 @@ public static class CommerceDevDataSeeder
         return null;
     }
 
-    /// <summary>Idempotent: demo saree merchandising rows under <c>product_categories</c> for tenant <c>t1</c>.</summary>
+    private static readonly HashSet<string> LegacyDemoCategoryImageKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "t1/p_kj001/hero_01.jpg",
+        "t1/p_gr_demo_produce/hero.jpg",
+        "t1/p_gr_demo_dairy/hero.jpg",
+    };
+
+    /// <summary>Idempotent: saree merchandising rows under <c>product_categories</c> for tenant <c>t1</c> (clears broken demo keys without overwriting real uploads).</summary>
     public static async Task EnsureDevSareeProductCategoryLookupsAsync(CommerceDbContext db, CancellationToken ct = default)
     {
         const string tid = "t1";
@@ -466,9 +473,9 @@ public static class CommerceDevDataSeeder
         if (!await db.LookupTypes.AnyAsync(t => t.TenantId == tid && t.Id == lt, ct))
             return;
 
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_saree", "sarees", "Sarees", 10, null, "t1/p_kj001/hero_01.jpg", ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk sarees", 20, "cat_saree", "t1/p_kj001/hero_01.jpg", ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 30, "cat_silk", "t1/p_kj001/hero_01.jpg", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_saree", "sarees", "Sarees", 10, null, null, ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk sarees", 20, "cat_saree", null, ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 30, "cat_silk", null, ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -506,8 +513,16 @@ public static class CommerceDevDataSeeder
             row.Label = label;
             row.SortOrder = sortOrder;
             row.MerchandisingParentId = merchandisingParentId;
-            if (imageStorageKey is not null)
+            if (imageStorageKey is null
+                && !string.IsNullOrWhiteSpace(row.ImageStorageKey)
+                && LegacyDemoCategoryImageKeys.Contains(row.ImageStorageKey.Trim()))
+            {
+                row.ImageStorageKey = null;
+            }
+            else if (imageStorageKey is not null && string.IsNullOrWhiteSpace(row.ImageStorageKey))
+            {
                 row.ImageStorageKey = imageStorageKey;
+            }
         }
     }
 
@@ -749,13 +764,13 @@ public static class CommerceDevDataSeeder
 
         await EnsureProductCategoriesLookupTypeAsync(db, ct);
         await UpsertProductCategoryLookupAsync(db, tid, dept, "groceries", "Groceries & food", 5, null, null, ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_grocery_produce", "fresh-vegetables", "Fresh vegetables", 10, dept, "t1/p_gr_demo_produce/hero.jpg", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_grocery_produce", "fresh-vegetables", "Fresh vegetables", 10, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_fresh_fruits", "fresh-fruits", "Fresh fruits", 15, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_atta_rice", "atta-rice-grains", "Atta, rice & grains", 20, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_dals_pulses", "dals-pulses", "Dals & pulses", 25, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_oil_ghee", "oil-ghee", "Oil & ghee", 30, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_masala_spices", "masala-sugar-spices", "Masala, sugar & spices", 35, dept, null, ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_grocery_dairy", "milk-dairy", "Milk & dairy", 40, dept, "t1/p_gr_demo_dairy/hero.jpg", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_grocery_dairy", "milk-dairy", "Milk & dairy", 40, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_breads_bakery", "breads-bakery", "Breads & bakery", 45, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_cereals_dry_fruits", "cereals-dry-fruits", "Cereals & dry fruits", 50, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_tea_coffee", "tea-coffee-drinks", "Tea, coffee & drink mixes", 55, dept, null, ct);
@@ -1457,5 +1472,164 @@ public static class CommerceDevDataSeeder
         db.PortalUsers.Add(user);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Seeded dev site admin portal user {Email} (role admin).", email);
+    }
+
+    /// <summary>Replaces legacy placeholder tenant branding ("Acme Sarees" / "acme") with "Nistta Sarees" / "nistta".</summary>
+    public static async Task EnsureTenantDisplayBrandingAsync(CommerceDbContext db, CancellationToken ct = default)
+    {
+        var tenant = await db.Tenants.FirstOrDefaultAsync(t => t.Id == "t1", ct);
+        if (tenant is null)
+            return;
+
+        var changed = false;
+        if (string.Equals(tenant.Name, "Acme Sarees", StringComparison.OrdinalIgnoreCase))
+        {
+            tenant.Name = "Nistta Sarees";
+            changed = true;
+        }
+        if (string.Equals(tenant.Slug, "acme", StringComparison.OrdinalIgnoreCase)
+            && !await db.Tenants.AnyAsync(t => t.Id != "t1" && t.Slug == "nistta", ct))
+        {
+            tenant.Slug = "nistta";
+            changed = true;
+        }
+        if (changed)
+            await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Removes ONLY hardcoded starter demo catalog rows (<c>p_kj001</c>, <c>p_gr_demo_produce</c>, <c>p_gr_demo_dairy</c>,
+    /// <c>ssp_seed_kj001</c>, <c>col_pongal</c>, and their unreferenced demo SKUs/assets/category keys) while leaving
+    /// all real vendor products, accounts, categories, and orders untouched. Gated behind <c>Commerce:PurgeDemoSeedCatalog=true</c>.
+    /// </summary>
+    public static async Task PurgeDemoSeedCatalogAsync(
+        CommerceDbContext db,
+        ILogger logger,
+        CancellationToken ct = default)
+    {
+        const string tid = "t1";
+        string[] demoProductIds = ["p_kj001", "p_gr_demo_produce", "p_gr_demo_dairy"];
+        string[] demoMediaAssetIds = ["m_hero1", "m_gr_hero_produce", "m_gr_hero_dairy"];
+        string[] demoCollectionIds = ["col_pongal"];
+        string[] demoLocationIds = ["loc_mum", "loc_blr"];
+
+        var catRows = await db.LookupValues
+            .Where(v => v.TenantId == tid
+                        && v.LookupTypeId == "product_categories"
+                        && v.ImageStorageKey != null
+                        && LegacyDemoCategoryImageKeys.Contains(v.ImageStorageKey))
+            .ToListAsync(ct);
+        foreach (var c in catRows)
+            c.ImageStorageKey = null;
+
+        var demoSponsored = await db.StorefrontSponsoredProducts
+            .Where(s => s.TenantId == tid && (s.Id == "ssp_seed_kj001" || demoProductIds.Contains(s.ProductId)))
+            .ToListAsync(ct);
+        db.StorefrontSponsoredProducts.RemoveRange(demoSponsored);
+
+        var demoCartLines = await db.ShopperCartLines
+            .Where(l => demoProductIds.Contains(l.ProductId))
+            .ToListAsync(ct);
+        db.ShopperCartLines.RemoveRange(demoCartLines);
+
+        var demoViews = await db.ShopperProductViews
+            .Where(v => v.TenantId == tid && demoProductIds.Contains(v.ProductId))
+            .ToListAsync(ct);
+        db.ShopperProductViews.RemoveRange(demoViews);
+
+        var demoEngagement = await db.ProductEngagementSummaries
+            .Where(e => e.TenantId == tid && demoProductIds.Contains(e.ProductId))
+            .ToListAsync(ct);
+        db.ProductEngagementSummaries.RemoveRange(demoEngagement);
+
+        var demoRatings = await db.ProductRatings
+            .Where(r => r.TenantId == tid && demoProductIds.Contains(r.ProductId))
+            .ToListAsync(ct);
+        db.ProductRatings.RemoveRange(demoRatings);
+
+        var demoComments = await db.ProductComments
+            .Where(c => c.TenantId == tid && demoProductIds.Contains(c.ProductId))
+            .ToListAsync(ct);
+        db.ProductComments.RemoveRange(demoComments);
+
+        var demoSkuIds = await db.Skus
+            .Where(s => s.TenantId == tid && demoProductIds.Contains(s.ProductId))
+            .Select(s => s.Id)
+            .ToListAsync(ct);
+
+        if (demoSkuIds.Count > 0)
+        {
+            var demoInv = await db.InventoryPositions
+                .Where(ip => demoSkuIds.Contains(ip.SkuId))
+                .ToListAsync(ct);
+            db.InventoryPositions.RemoveRange(demoInv);
+
+            var demoSkus = await db.Skus.Where(s => demoSkuIds.Contains(s.Id)).ToListAsync(ct);
+            db.Skus.RemoveRange(demoSkus);
+        }
+
+        var demoProdMedia = await db.ProductMedia
+            .Where(pm => demoProductIds.Contains(pm.ProductId))
+            .ToListAsync(ct);
+        db.ProductMedia.RemoveRange(demoProdMedia);
+
+        var demoProdCats = await db.ProductCategories
+            .Where(pc => demoProductIds.Contains(pc.ProductId))
+            .ToListAsync(ct);
+        db.ProductCategories.RemoveRange(demoProdCats);
+
+        var demoFacets = await db.ProductFacets
+            .Where(pf => demoProductIds.Contains(pf.ProductId))
+            .ToListAsync(ct);
+        db.ProductFacets.RemoveRange(demoFacets);
+
+        var demoCollectionItems = await db.CollectionItems
+            .Where(ci => demoCollectionIds.Contains(ci.CollectionId) || demoProductIds.Contains(ci.ProductId))
+            .ToListAsync(ct);
+        db.CollectionItems.RemoveRange(demoCollectionItems);
+
+        var demoCollections = await db.Collections
+            .Where(c => c.TenantId == tid && demoCollectionIds.Contains(c.Id))
+            .ToListAsync(ct);
+        foreach (var col in demoCollections)
+        {
+            var hasOtherItems = await db.CollectionItems.AnyAsync(
+                ci => ci.CollectionId == col.Id && !demoProductIds.Contains(ci.ProductId), ct);
+            if (!hasOtherItems)
+                db.Collections.Remove(col);
+        }
+
+        var demoProducts = await db.Products
+            .Where(p => p.TenantId == tid && demoProductIds.Contains(p.Id))
+            .ToListAsync(ct);
+        db.Products.RemoveRange(demoProducts);
+
+        await db.SaveChangesAsync(ct);
+
+        var orphanDemoAssets = await db.MediaAssets
+            .Where(ma => ma.TenantId == tid && demoMediaAssetIds.Contains(ma.Id))
+            .ToListAsync(ct);
+        foreach (var ma in orphanDemoAssets)
+        {
+            if (!await db.ProductMedia.AnyAsync(pm => pm.MediaAssetId == ma.Id, ct))
+                db.MediaAssets.Remove(ma);
+        }
+
+        var demoLocations = await db.Locations
+            .Where(l => l.TenantId == tid && demoLocationIds.Contains(l.Id))
+            .ToListAsync(ct);
+        foreach (var loc in demoLocations)
+        {
+            if (!await db.InventoryPositions.AnyAsync(ip => ip.LocationId == loc.Id, ct))
+                db.Locations.Remove(loc);
+        }
+
+        await EnsureTenantDisplayBrandingAsync(db, ct);
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Purged starter demo catalog records ({ProductCount} products, {SponsoredCount} sponsored, {CategoryCount} category keys cleared).",
+            demoProducts.Count,
+            demoSponsored.Count,
+            catRows.Count);
     }
 }

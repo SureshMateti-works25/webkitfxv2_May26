@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { mediaAssetUrl, type CommerceSponsoredProductPublic } from "../lib/commerceApi.js";
 
@@ -22,18 +23,30 @@ export type SponsoredVendorRailProps = {
 
 function SponsorCard({ item }: { item: CommerceSponsoredProductPublic }) {
   const href = `/p/${encodeURIComponent(item.slug)}`;
-  const img =
-    item.heroStorageKey && item.heroStorageKey.length > 0 ? (
-      <img
-        className="sponsor-card__img"
-        src={mediaAssetUrl(item.heroStorageKey)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-      />
-    ) : (
-      <div className="sponsor-card__img sponsor-card__img--placeholder" aria-hidden />
-    );
+  const key = item.heroStorageKey?.trim() ?? "";
+  const [brokenKey, setBrokenKey] = useState<string | null>(null);
+  const isTinySeedPlaceholder = /^(?:t1\/)?(?:p_kj001|p_gr_demo_)/i.test(key);
+  const showImg = key.length > 0 && !isTinySeedPlaceholder && brokenKey !== key;
+
+  const img = showImg ? (
+    <img
+      className="sponsor-card__img"
+      src={mediaAssetUrl(key)}
+      alt=""
+      width={240}
+      height={160}
+      loading="lazy"
+      decoding="async"
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+          setBrokenKey(key);
+        }
+      }}
+      onError={() => setBrokenKey(key)}
+    />
+  ) : (
+    <div className="sponsor-card__img sponsor-card__img--placeholder" aria-hidden />
+  );
 
   return (
     <li className="sponsor-card">

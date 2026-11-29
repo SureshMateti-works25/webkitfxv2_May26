@@ -168,9 +168,20 @@ if (!app.Environment.IsDevelopment()
     var dbTenant = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
     if (!await dbTenant.Tenants.AnyAsync())
     {
-        dbTenant.Tenants.Add(new Tenant { Id = "t1", Name = "Acme Sarees", Slug = "acme" });
+        dbTenant.Tenants.Add(new Tenant { Id = "t1", Name = "Nistta Sarees", Slug = "nistta" });
         await dbTenant.SaveChangesAsync();
     }
+    await CommerceDevDataSeeder.EnsureTenantDisplayBrandingAsync(dbTenant);
+}
+
+// Production / staging: optional explicit purge of starter demo catalog rows (`Commerce:PurgeDemoSeedCatalog=true`).
+if (!app.Environment.IsDevelopment()
+    && string.Equals(app.Configuration["Commerce:PurgeDemoSeedCatalog"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbPurge = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+    var purgeLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Commerce.Api.Bootstrap");
+    await CommerceDevDataSeeder.PurgeDemoSeedCatalogAsync(dbPurge, purgeLogger);
 }
 
 // Production / staging: idempotent lookup & optional starter catalog bootstrap on empty DB.
@@ -180,6 +191,7 @@ if (!app.Environment.IsDevelopment()
     await using var scope = app.Services.CreateAsyncScope();
     var dbAisles = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
     var aisleLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Commerce.Api.Bootstrap");
+    await CommerceDevDataSeeder.EnsureTenantDisplayBrandingAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureConfigurableLookupSeedAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureAppTypeLookupSeedAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureProductTypesLookupAndLinkCategoriesParentAsync(dbAisles);
@@ -239,9 +251,10 @@ if (app.Environment.IsDevelopment())
 
         if (!await db.Tenants.AnyAsync())
         {
-            db.Tenants.Add(new Tenant { Id = "t1", Name = "Acme Sarees", Slug = "acme" });
+            db.Tenants.Add(new Tenant { Id = "t1", Name = "Nistta Sarees", Slug = "nistta" });
             await db.SaveChangesAsync();
         }
+        await CommerceDevDataSeeder.EnsureTenantDisplayBrandingAsync(db);
 
         var skipLookupReseed = string.Equals(
             builder.Configuration["Commerce:SkipLookupReseed"],

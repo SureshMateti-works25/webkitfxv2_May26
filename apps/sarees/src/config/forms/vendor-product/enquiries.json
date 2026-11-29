@@ -8,7 +8,7 @@
     "children": [
       {
         "type": "region",
-        "name": "Engagement (stub)",
+        "name": "Customer enquiries",
         "children": [
           { "type": "field", "fieldId": "note" },
           { "type": "field", "fieldId": "openCount" }

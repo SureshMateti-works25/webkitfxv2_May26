@@ -15,8 +15,10 @@ type Props = {
  * Product card / rail thumbnail: resolves /media via Vite proxy, shows placeholder on missing key or load error.
  */
 export function CatalogThumbnail({ storageKey, alt = "", className = "", mediaClassName = "", priority }: Props) {
-  const [broken, setBroken] = useState(false);
+  const [brokenKey, setBrokenKey] = useState<string | null>(null);
   const trimmed = storageKey?.trim() ?? "";
+  const isTinySeedPlaceholder = /^(?:t1\/)?(?:p_kj001|p_gr_demo_)/i.test(trimmed);
+  const broken = isTinySeedPlaceholder || (trimmed.length > 0 && brokenKey === trimmed);
   const src = trimmed.length > 0 && !broken ? mediaAssetUrl(trimmed) : null;
 
   return (
@@ -29,7 +31,12 @@ export function CatalogThumbnail({ storageKey, alt = "", className = "", mediaCl
             loading={priority === "high" ? undefined : "lazy"}
             fetchPriority={priority}
             decoding="async"
-            onError={() => setBroken(true)}
+            onLoad={(e) => {
+              if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+                setBrokenKey(trimmed);
+              }
+            }}
+            onError={() => setBrokenKey(trimmed)}
             className="catalog-thumb__img"
           />
         ) : null}

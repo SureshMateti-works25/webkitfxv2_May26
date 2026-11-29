@@ -533,12 +533,12 @@ public static class VendorProductWorkspaceEndpoints
         };
         root["enquiries"] ??= new JsonObject
         {
-            ["note"] = "Customer enquiries will appear when the engagement service is wired.",
+            ["note"] = "",
             ["openCount"] = 0
         };
         root["orders"] ??= new JsonObject
         {
-            ["note"] = "Order summaries will appear when the order pipeline is wired.",
+            ["note"] = "",
             ["recentIds"] = new JsonArray()
         };
         root["description"] ??= "";

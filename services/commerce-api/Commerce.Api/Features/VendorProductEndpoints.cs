@@ -276,7 +276,7 @@ public static class VendorProductEndpoints
             VendorPortalUserId = uid,
             ProductTypeId = string.IsNullOrWhiteSpace(body.ProductTypeId) ? null : body.ProductTypeId!.Trim()[..Math.Min(64, body.ProductTypeId.Trim().Length)],
             CommerceJson =
-                """{"pricing":{"offerType":"none","offerCardText":"","offerLabel":"","promoEndsAt":""},"vendor":{"vendorCode":"","outletCode":""},"tax":{"hsnCode":"","gstPercent":"","taxCategoryId":"","gstState":""},"enquiries":{"note":"Customer enquiries will appear when wired.","openCount":0},"orders":{"note":"Orders will appear when wired.","recentIds":[]},"typeAttributes":{}}""",
+                """{"pricing":{"offerType":"none","offerCardText":"","offerLabel":"","promoEndsAt":""},"vendor":{"vendorCode":"","outletCode":""},"tax":{"hsnCode":"","gstPercent":"","taxCategoryId":"","gstState":""},"enquiries":{"note":"","openCount":0},"orders":{"note":"","recentIds":[]},"typeAttributes":{}}""",
             Slug = slug,
             TitleDisplay = title,
             SearchText = title.ToLowerInvariant(),

@@ -19,7 +19,7 @@
     "enabled": true,
     "floatingStack": {
       "enabled": true,
-      "ariaLabel": "Quick help and booking",
+      "ariaLabel": "Quick help",
       "items": [
         {
           "id": "cta-whatsapp",
@@ -31,16 +31,6 @@
           "icon": "whatsapp",
           "audiences": ["anonymous", "guest", "shopper", "vendor", "admin"],
           "pathPrefixesExclude": ["/login"]
-        },
-        {
-          "id": "cta-book-demo",
-          "kind": "link",
-          "label": "Book demo",
-          "shortLabel": "Demo",
-          "href": "https://cal.com/",
-          "icon": "demo",
-          "audiences": ["anonymous", "guest", "shopper", "vendor"],
-          "pathPrefixesExclude": ["/login", "/signup/vendor", "/signup/shopper"]
         },
         {
           "id": "cta-support",

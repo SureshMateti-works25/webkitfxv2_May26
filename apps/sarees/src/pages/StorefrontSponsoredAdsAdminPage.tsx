@@ -81,7 +81,7 @@ export function StorefrontSponsoredAdsAdminPage() {
     setFormError(null);
     const pid = productId.trim();
     if (!pid) {
-      setFormError("Enter a catalogue product id (for example p_kj001).");
+      setFormError("Enter a catalogue product ID.");
       return;
     }
     setSaving(true);
@@ -167,7 +167,7 @@ export function StorefrontSponsoredAdsAdminPage() {
                 className="lookup-admin-page__select"
                 value={productId}
                 onChange={(ev) => setProductId(ev.target.value)}
-                placeholder="p_kj001"
+                placeholder="Enter product ID"
                 autoComplete="off"
                 required
               />

@@ -142,6 +142,11 @@ export function ProductImageFullView({
             src={src}
             alt=""
             className="product-image-fullview__img"
+            onLoad={(e) => {
+              if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+                setBroken(true);
+              }
+            }}
             onError={() => setBroken(true)}
           />
         ) : (

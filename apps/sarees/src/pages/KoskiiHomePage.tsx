@@ -56,6 +56,44 @@ const FALLBACK_CATEGORY_VISUALS: Record<string, string> = {
   sarees: "/editorial/hero-bridal-kanjeevaram.jpg",
 };
 
+function isSeedPlaceholderKey(key: string | null | undefined): boolean {
+  const trimmed = key?.trim() ?? "";
+  return /^(?:t1\/)?(?:p_kj001|p_gr_demo_)/i.test(trimmed);
+}
+
+function CategoryShowcaseImg({
+  imageStorageKey,
+  slug,
+}: {
+  imageStorageKey: string | null | undefined;
+  slug: string;
+}) {
+  const fallbackUrl = FALLBACK_CATEGORY_VISUALS[slug] ?? "/editorial/hero-bridal-kanjeevaram.jpg";
+  const rawKey = imageStorageKey?.trim() ?? "";
+  const primaryUrl = rawKey && !isSeedPlaceholderKey(rawKey) ? mediaAssetUrl(rawKey) : fallbackUrl;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = failedSrc === primaryUrl ? fallbackUrl : primaryUrl;
+
+  return (
+    <img
+      src={src}
+      alt=""
+      width={640}
+      height={800}
+      loading="lazy"
+      decoding="async"
+      onLoad={(e) => {
+        if (src !== fallbackUrl && e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+          setFailedSrc(primaryUrl);
+        }
+      }}
+      onError={() => {
+        if (src !== fallbackUrl) setFailedSrc(primaryUrl);
+      }}
+    />
+  );
+}
+
 const OCCASION_CARDS = [
   {
     title: "Bridal & Muhurtham",
@@ -166,29 +204,31 @@ export function KoskiiHomePage() {
                 { id: "silk", slug: "silk", label: "Silk Sarees", imageStorageKey: null, parentId: null, parentValueId: null, sortOrder: 2 },
                 { id: "kal", slug: "kalamkari", label: "Kalamkari", imageStorageKey: null, parentId: null, parentValueId: null, sortOrder: 3 },
               ]
-          ).map((cat) => {
-            const imgUrl = cat.imageStorageKey
-              ? mediaAssetUrl(cat.imageStorageKey)
-              : FALLBACK_CATEGORY_VISUALS[cat.slug] ?? "/editorial/hero-bridal-kanjeevaram.jpg";
-            return (
+          ).map((cat) => (
               <Link
                 key={cat.id}
                 to={`/browse/${encodeURIComponent(cat.slug)}`}
                 className="koskii-cat-card"
               >
                 <div className="koskii-cat-card__media">
-                  <img src={imgUrl} alt="" loading="lazy" decoding="async" />
+                  <CategoryShowcaseImg imageStorageKey={cat.imageStorageKey} slug={cat.slug} />
                 </div>
                 <div className="koskii-cat-card__meta">
                   <h3>{cat.label}</h3>
                   <span>Shop collection →</span>
                 </div>
               </Link>
-            );
-          })}
+          ))}
           <Link to="/explore" className="koskii-cat-card koskii-cat-card--explore">
             <div className="koskii-cat-card__media">
-              <img src="/editorial/hero-pastel-organza.jpg" alt="" loading="lazy" decoding="async" />
+              <img
+                src="/editorial/hero-pastel-organza.jpg"
+                alt=""
+                width={640}
+                height={800}
+                loading="lazy"
+                decoding="async"
+              />
             </div>
             <div className="koskii-cat-card__meta">
               <h3>Explore All Rails</h3>

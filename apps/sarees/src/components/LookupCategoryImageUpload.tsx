@@ -52,8 +52,10 @@ function LookupCategoryImageUploadInner(props: {
     }
   };
 
+  const [brokenPreviewSrc, setBrokenPreviewSrc] = useState<string | null>(null);
   const trimmed = storageKey.trim();
   const previewSrc = trimmed ? mediaAssetUrl(trimmed) : "";
+  const isPreviewBroken = previewSrc.length > 0 && brokenPreviewSrc === previewSrc;
 
   useEffect(() => {
     setUploadError(null);
@@ -113,15 +115,25 @@ function LookupCategoryImageUploadInner(props: {
       ) : null}
       {previewSrc ? (
         <div className="lookup-category-image-upload__preview" aria-live="polite">
-          <img
-            key={previewSrc}
-            src={previewSrc}
-            alt="Uploaded tile preview"
-            width={120}
-            height={120}
-            loading="lazy"
-            decoding="async"
-          />
+          {isPreviewBroken ? (
+            <p className="lookup-category-image-upload__empty">Image file could not be loaded.</p>
+          ) : (
+            <img
+              key={previewSrc}
+              src={previewSrc}
+              alt="Uploaded tile preview"
+              width={120}
+              height={120}
+              loading="lazy"
+              decoding="async"
+              onLoad={(e) => {
+                if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+                  setBrokenPreviewSrc(previewSrc);
+                }
+              }}
+              onError={() => setBrokenPreviewSrc(previewSrc)}
+            />
+          )}
         </div>
       ) : null}
     </div>

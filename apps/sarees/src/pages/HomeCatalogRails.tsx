@@ -27,6 +27,39 @@ import {
 const MAX_CATEGORY_RAILS = 24;
 const RAIL_PAGE_SIZE = 12;
 
+function DepartmentCategoryThumb({ category }: { category: CatalogCategoryRow }) {
+  const rawKey = category.imageStorageKey?.trim() ?? "";
+  const [brokenKey, setBrokenKey] = useState<string | null>(null);
+  const isPlaceholder = /^(?:t1\/)?(?:p_kj001|p_gr_demo_)/i.test(rawKey);
+  const showImg = rawKey.length > 0 && !isPlaceholder && brokenKey !== rawKey;
+
+  return (
+    <span className="storefront-landing-dept__cat-visual" aria-hidden="true">
+      {showImg ? (
+        <img
+          src={mediaAssetUrl(rawKey)}
+          alt=""
+          width={48}
+          height={48}
+          className="storefront-landing-dept__cat-img"
+          loading="lazy"
+          decoding="async"
+          onLoad={(e) => {
+            if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+              setBrokenKey(rawKey);
+            }
+          }}
+          onError={() => setBrokenKey(rawKey)}
+        />
+      ) : (
+        <span className="storefront-landing-dept__cat-placeholder">
+          {category.label.trim().charAt(0).toUpperCase()}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function ProductRail({
   title,
   subtitle,
@@ -197,21 +230,7 @@ export function HomeCatalogRails() {
                         to={`/browse/${encodeURIComponent(c.slug)}`}
                         className="storefront-landing-dept__cat-link"
                       >
-                        <span className="storefront-landing-dept__cat-visual" aria-hidden="true">
-                          {c.imageStorageKey ? (
-                            <img
-                              src={mediaAssetUrl(c.imageStorageKey)}
-                              alt=""
-                              className="storefront-landing-dept__cat-img"
-                              loading="lazy"
-                              decoding="async"
-                            />
-                          ) : (
-                            <span className="storefront-landing-dept__cat-placeholder">
-                              {c.label.trim().charAt(0).toUpperCase()}
-                            </span>
-                          )}
-                        </span>
+                        <DepartmentCategoryThumb category={c} />
                         <span className="storefront-landing-dept__cat-label">{c.label}</span>
                       </Link>
                     </li>

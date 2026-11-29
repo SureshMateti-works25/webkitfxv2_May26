@@ -66,6 +66,33 @@ const TABS: { id: TabId; label: string }[] = [
 
 const MEDIA_ROLE_PRESETS = ["hero", "gallery", "front", "back", "detail", "drape", "pallu", "swatch"] as const;
 
+function VendorMediaThumb({ href }: { href: string }) {
+  const [broken, setBroken] = useState(false);
+  if (broken) {
+    return (
+      <span className="vendor-media-card__thumb vendor-media-card__thumb--missing" aria-label="Image unavailable">
+        Unavailable
+      </span>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="vendor-media-card__thumb">
+      <img
+        src={href}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onLoad={(e) => {
+          if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+            setBroken(true);
+          }
+        }}
+        onError={() => setBroken(true)}
+      />
+    </a>
+  );
+}
+
 function minorFromRupeesInput(s: string): number | null {
   const t = s.trim();
   if (!t) return null;
@@ -856,9 +883,7 @@ export function VendorProductEditPage() {
                     : null;
                   return (
                     <li key={m.id} className="vendor-media-card">
-                      <a href={href} target="_blank" rel="noreferrer" className="vendor-media-card__thumb">
-                        <img src={href} alt="" loading="lazy" />
-                      </a>
+                      <VendorMediaThumb href={href} />
                       <div className="vendor-media-card__meta">
                         <strong>{m.role}</strong>
                         {skuLabel ? (
@@ -1165,7 +1190,7 @@ export function VendorProductEditPage() {
                   commercePatch: { enquiries: patch },
                 });
                 await loadWorkspace();
-                flash("Enquiries stub saved.");
+                flash("Enquiries note saved.");
               } catch (e) {
                 setError(formatCommerceApiError(e));
               } finally {
@@ -1194,7 +1219,7 @@ export function VendorProductEditPage() {
                   commercePatch: { orders: orders ?? {} },
                 });
                 await loadWorkspace();
-                flash("Orders stub saved.");
+                flash("Orders note saved.");
               } catch (e) {
                 setError(formatCommerceApiError(e));
               } finally {
