@@ -473,11 +473,24 @@ public static class CommerceDevDataSeeder
         if (!await db.LookupTypes.AnyAsync(t => t.TenantId == tid && t.Id == lt, ct))
             return;
 
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_saree", "sarees", "Sarees", 10, null, null, ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk sarees", 20, "cat_saree", null, ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 30, "cat_silk", null, ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_saree", "sarees", "Sarees", 10, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk sarees", 20, "cat_saree", null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 30, "cat_silk", null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "pcat_kalamkari", "kalamkari", "Kalamkari", 35, "cat_silk", null, "app_sr", ct);
         await db.SaveChangesAsync(ct);
     }
+
+    private static Task UpsertProductCategoryLookupAsync(
+        CommerceDbContext db,
+        string tenantId,
+        string id,
+        string code,
+        string label,
+        int sortOrder,
+        string? merchandisingParentId,
+        string? imageStorageKey,
+        CancellationToken ct) =>
+        UpsertProductCategoryLookupAsync(db, tenantId, id, code, label, sortOrder, merchandisingParentId, imageStorageKey, null, ct);
 
     private static async Task UpsertProductCategoryLookupAsync(
         CommerceDbContext db,
@@ -488,6 +501,7 @@ public static class CommerceDevDataSeeder
         int sortOrder,
         string? merchandisingParentId,
         string? imageStorageKey,
+        string? parentValueId,
         CancellationToken ct)
     {
         const string lt = "product_categories";
@@ -502,7 +516,7 @@ public static class CommerceDevDataSeeder
                 Code = code,
                 Label = label,
                 SortOrder = sortOrder,
-                ParentValueId = null,
+                ParentValueId = parentValueId,
                 MerchandisingParentId = merchandisingParentId,
                 ImageStorageKey = imageStorageKey
             });
@@ -513,6 +527,10 @@ public static class CommerceDevDataSeeder
             row.Label = label;
             row.SortOrder = sortOrder;
             row.MerchandisingParentId = merchandisingParentId;
+            if (parentValueId != null && (row.ParentValueId == null || row.ParentValueId.StartsWith("dept_")))
+            {
+                row.ParentValueId = parentValueId;
+            }
             if (imageStorageKey is null
                 && !string.IsNullOrWhiteSpace(row.ImageStorageKey)
                 && LegacyDemoCategoryImageKeys.Contains(row.ImageStorageKey.Trim()))
@@ -623,10 +641,10 @@ public static class CommerceDevDataSeeder
         if (catType is null)
             return;
 
-        if (!string.Equals(catType.ParentLookupTypeId, deptPlural, StringComparison.Ordinal))
+        if (!string.Equals(catType.ParentLookupTypeId, typeApplication, StringComparison.Ordinal))
         {
-            catType.ParentLookupTypeId = deptPlural;
-            catType.ParentFieldLabel = "Department";
+            catType.ParentLookupTypeId = typeApplication;
+            catType.ParentFieldLabel = "Application type";
             await db.SaveChangesAsync(ct);
         }
 
@@ -735,7 +753,7 @@ public static class CommerceDevDataSeeder
     {
         const string tid = "t1";
         const string lt = "product_categories";
-        const string deptPlural = "product_departments";
+        const string typeApplication = "application_type";
 
         if (await db.LookupTypes.AnyAsync(t => t.TenantId == tid && t.Id == lt, ct))
             return;
@@ -746,8 +764,8 @@ public static class CommerceDevDataSeeder
             Id = lt,
             Title = "Product categories",
             Description = "Merchandising categories; code doubles as storefront slug where applicable.",
-            ParentLookupTypeId = deptPlural,
-            ParentFieldLabel = "Department",
+            ParentLookupTypeId = typeApplication,
+            ParentFieldLabel = "Application type",
             EntryIdPrefix = "cat_"
         });
         await db.SaveChangesAsync(ct);
@@ -763,7 +781,7 @@ public static class CommerceDevDataSeeder
         const string dept = "cat_grocery_dept";
 
         await EnsureProductCategoriesLookupTypeAsync(db, ct);
-        await UpsertProductCategoryLookupAsync(db, tid, dept, "groceries", "Groceries & food", 5, null, null, ct);
+        await UpsertProductCategoryLookupAsync(db, tid, dept, "groceries", "Groceries & food", 5, null, null, "app_gr", ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_grocery_produce", "fresh-vegetables", "Fresh vegetables", 10, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_fresh_fruits", "fresh-fruits", "Fresh fruits", 15, dept, null, ct);
         await UpsertProductCategoryLookupAsync(db, tid, "cat_gr_atta_rice", "atta-rice-grains", "Atta, rice & grains", 20, dept, null, ct);

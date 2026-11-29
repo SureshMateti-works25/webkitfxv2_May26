@@ -35,7 +35,8 @@ public sealed record CreateLookupValueRequest(
     string Label,
     int SortOrder,
     string? ParentValueId,
-    string? ImageStorageKey);
+    string? ImageStorageKey,
+    string? MerchandisingParentId = null);
 
 /// <summary>Replace mutable fields on an existing <c>lookup_values</c> row (e.g. parent product type for a category).</summary>
 public sealed record UpdateLookupValueRequest(
@@ -43,4 +44,5 @@ public sealed record UpdateLookupValueRequest(
     string Label,
     int SortOrder,
     string? ParentValueId,
-    string? ImageStorageKey);
+    string? ImageStorageKey,
+    string? MerchandisingParentId = null);

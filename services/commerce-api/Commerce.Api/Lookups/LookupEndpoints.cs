@@ -353,6 +353,7 @@ public static class LookupEndpoints
             Label = body.Label.Trim(),
             SortOrder = body.SortOrder,
             ParentValueId = parentValueId,
+            MerchandisingParentId = string.IsNullOrWhiteSpace(body.MerchandisingParentId) ? null : body.MerchandisingParentId.Trim(),
             ImageStorageKey = imageKey
         };
         db.LookupValues.Add(entity);
@@ -442,6 +443,10 @@ public static class LookupEndpoints
         row.Label = body.Label.Trim();
         row.SortOrder = body.SortOrder;
         row.ParentValueId = parentValueId;
+        if (body.MerchandisingParentId is not null)
+        {
+            row.MerchandisingParentId = string.IsNullOrWhiteSpace(body.MerchandisingParentId) ? null : body.MerchandisingParentId.Trim();
+        }
         row.ImageStorageKey = NormalizeLookupImageStorageKey(body.ImageStorageKey);
 
         try
