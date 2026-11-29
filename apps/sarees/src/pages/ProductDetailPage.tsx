@@ -243,6 +243,7 @@ export function ProductDetailPage() {
 
   const showGallery = screen.sections.includes("gallery");
   const categoryLabel = categorySlugToLabel(product.primaryCategorySlug);
+  const activeSkuCode = (skuFocus.skuCode ?? "").trim() || (product.skuCodes[0] ?? "").trim() || null;
   const vendorName = product.vendorDisplayName?.trim() || null;
   const offerLabel = offerTypeLabel(product.offerType);
   const offerValueLabel = (product.offerCardText ?? "").trim() || offerLabel;
@@ -349,10 +350,10 @@ export function ProductDetailPage() {
                     <dd>{product.vendorCode.trim()}</dd>
                   </div>
                 ) : null}
-                {product.skuCodes.length > 0 ? (
+                {activeSkuCode ? (
                   <div className="pdp-page__meta-row">
                     <dt>SKU</dt>
-                    <dd>{product.skuCodes.join(" · ")}</dd>
+                    <dd>{activeSkuCode}</dd>
                   </div>
                 ) : null}
                 {categoryLabel ? (
@@ -363,17 +364,6 @@ export function ProductDetailPage() {
                 ) : null}
               </dl>
               <ProductDescriptionAndSpecs product={product} />
-              {product.skuGalleryFacets.length > 0 &&
-              product.gallery.some((g) => (g.skuId ?? "").trim().length > 0) ? (
-                <p className="pdp-page__gallery-note">
-                  <span className="pdp-page__gallery-note-label">Gallery</span> — pick a colour to see pallu, drape,
-                  and full views for that shade (each colour is a SKU with its own images).
-                </p>
-              ) : product.colorImages.length > 0 ? (
-                <p className="pdp-page__gallery-note">
-                  <span className="pdp-page__gallery-note-label">Gallery</span> — colour options below the main photo.
-                </p>
-              ) : null}
               <p className="pdp-page__slug">Slug: {product.slug}</p>
               <p className="pdp-page__note">{screen.copy.trustNote}</p>
               <ProductEngagementPanel

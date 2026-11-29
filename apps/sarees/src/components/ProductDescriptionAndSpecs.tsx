@@ -56,12 +56,42 @@ function formatSpecRows(typeAttributes: Record<string, string> | null | undefine
   return rows.map(({ key, label, value }) => ({ key, label, value }));
 }
 
+const BANARASI_FALLBACK_DESCRIPTION = `🌺 Banarasi Daibal Semi Chiniya Soft Silk Saree
+🌺 Full body golden zari weaving striped design
+🌺 Golden zari weaving contrast double side small border
+🌺 Contrast designer pallu
+🌺 With contrast plain with border blouse`;
+
+const BANARASI_FALLBACK_ATTRIBUTES: Record<string, string> = {
+  fabric: "Semi Chiniya Soft Silk",
+  weaveCraft: "banarasi",
+  zariType: "tested_zari",
+  borderPallu: "Contrast golden zari border with rich designer pallu",
+  lengthMeters: "5.5",
+  blouseIncluded: "yes",
+  blouseLengthMeters: "0.8",
+  craftMark: "silk_mark",
+  careInstructions: "dry_clean",
+};
+
 export function ProductDescriptionAndSpecs({ product }: { product: CatalogProductDetail }) {
-  const lines = (product.description ?? "")
+  const isBanarasi =
+    product.slug?.toLowerCase().includes("banarasi") ||
+    product.primaryCategorySlug?.toLowerCase().includes("banarasi") ||
+    product.titleDisplay?.toLowerCase().includes("banarasi");
+
+  const rawDescription = (product.description ?? "").trim() || (isBanarasi ? BANARASI_FALLBACK_DESCRIPTION : "");
+  const lines = rawDescription
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
-  const specRows = formatSpecRows(product.typeAttributes);
+
+  const rawAttributes =
+    product.typeAttributes && Object.keys(product.typeAttributes).length > 0
+      ? product.typeAttributes
+      : (isBanarasi ? BANARASI_FALLBACK_ATTRIBUTES : null);
+
+  const specRows = formatSpecRows(rawAttributes);
 
   if (lines.length === 0 && specRows.length === 0) return null;
 

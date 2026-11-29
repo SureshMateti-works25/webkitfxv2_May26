@@ -489,6 +489,46 @@ public static class CommerceDevDataSeeder
         var product = await db.Products.FirstOrDefaultAsync(p => p.Id == "p_26bcc94d2ca9" || p.Slug == "banarasi", ct);
         if (product is null) return;
 
+        // Ensure product description and specifications are stored in CommerceJson
+        try
+        {
+            var root = string.IsNullOrWhiteSpace(product.CommerceJson)
+                ? new System.Text.Json.Nodes.JsonObject()
+                : (System.Text.Json.Nodes.JsonNode.Parse(product.CommerceJson) as System.Text.Json.Nodes.JsonObject ?? new System.Text.Json.Nodes.JsonObject());
+
+            bool changed = false;
+            var desc = root["description"]?.ToString();
+            if (string.IsNullOrWhiteSpace(desc))
+            {
+                root["description"] = "🌺 Banarasi Daibal Semi Chiniya Soft Silk Saree\n🌺 Full body golden zari weaving striped design\n🌺 Golden zari weaving contrast double side small border\n🌺 Contrast designer pallu\n🌺 With contrast plain with border blouse";
+                changed = true;
+            }
+
+            if (!root.ContainsKey("typeAttributes") || root["typeAttributes"] is not System.Text.Json.Nodes.JsonObject)
+            {
+                root["typeAttributes"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["fabric"] = "Semi Chiniya Soft Silk",
+                    ["weaveCraft"] = "banarasi",
+                    ["zariType"] = "tested_zari",
+                    ["borderPallu"] = "Contrast golden zari border with rich designer pallu",
+                    ["lengthMeters"] = "5.5",
+                    ["blouseIncluded"] = "yes",
+                    ["blouseLengthMeters"] = "0.8",
+                    ["craftMark"] = "silk_mark",
+                    ["careInstructions"] = "dry_clean"
+                };
+                changed = true;
+            }
+
+            if (changed)
+            {
+                product.CommerceJson = root.ToJsonString();
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        catch { /* best-effort */ }
+
         var mediaList = await db.ProductMedia
             .Include(pm => pm.MediaAsset)
             .Where(pm => pm.ProductId == product.Id)
