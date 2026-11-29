@@ -9,6 +9,9 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
+  max-width: 100vw;
+  width: 100%;
   font-family: var(--font-ui);
   font-size: 1rem;
   line-height: 1.65;
@@ -716,12 +719,22 @@
   top: calc(var(--shell-header-hit) + 0.2rem);
   z-index: 30;
   overflow: hidden;
+  max-width: 100vw;
+  box-sizing: border-box;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   border-bottom: 1px solid rgba(61, 41, 23, 0.12);
   background: linear-gradient(180deg, #f7f2ea 0%, #f1e8db 100%);
   color: var(--nistta-header-ink);
   max-height: 2.1rem;
   opacity: 1;
   transition: max-height 0.22s ease, opacity 0.22s ease, border-color 0.22s ease;
+}
+
+.shell-notice-marquee::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .shell-notice-marquee--hidden {
@@ -782,8 +795,17 @@
 .shell-notice-marquee__inner {
   display: block;
   width: 100%;
+  max-width: 100%;
   overflow: hidden;
   text-align: left;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.shell-notice-marquee__inner::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .shell-notice-marquee__track {
@@ -929,10 +951,12 @@
 
 /* Shopper PDP + category browse + search catalogue: full content width (no 58rem shell cap) */
 .shell-body:has(.pdp-page--storefront) {
-  max-width: none;
+  max-width: 100vw;
   width: 100%;
   margin: 0 auto;
   padding: 0.5rem clamp(0.35rem, 1vw, 0.85rem) 1.75rem;
+  box-sizing: border-box;
+  overflow-x: clip;
 }
 
 .shell-body:has(.browse-page--fullwidth),
@@ -2566,6 +2590,9 @@
 .pdp-page__layout {
   display: grid;
   gap: 1.25rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 @media (min-width: 720px) {
@@ -2580,6 +2607,8 @@
   overflow: hidden;
   background: var(--nistta-cream-muted);
   aspect-ratio: 4 / 3;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Storefront gallery manages its own height (top rail + main + colour rail) */
@@ -2591,9 +2620,20 @@
   border: 1px solid rgba(107, 93, 82, 0.16);
   box-shadow: 0 12px 40px -28px rgba(15, 23, 42, 0.35);
   min-height: 0;
+  min-width: 0;
+  max-width: 100%;
   align-self: stretch;
   width: 100%;
   padding: 0.5rem;
+  box-sizing: border-box;
+}
+
+@media (max-width: 819px) {
+  .pdp-page--storefront .pdp-page__visual {
+    padding: 0.35rem;
+    border-radius: 14px;
+    box-sizing: border-box;
+  }
 }
 
 .pdp-page__visual .catalog-thumb,
@@ -3050,6 +3090,30 @@
   border-color: rgba(61, 33, 21, 0.45);
 }
 
+@media (max-width: 819px) {
+  .pdp-screen-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  .pdp-screen-header__copy {
+    display: none; /* Shoppers view the full title, price, and specs cleanly below gallery */
+  }
+
+  .pdp-screen-header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+}
+
 @media (min-width: 720px) {
   .pdp-screen-header {
     flex-direction: row;
@@ -3300,17 +3364,26 @@
 
 @media (max-width: 819px) {
   .product-storefront-gallery {
-    height: auto;
-    min-height: 0;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    gap: 0.65rem !important;
   }
 
   .product-storefront-gallery__frame {
     /* Mobile main image frame: portrait saree aspect ratio & clear prominent height */
-    aspect-ratio: 3 / 4;
-    min-height: clamp(24rem, 65vh, 40rem);
-    height: clamp(24rem, 65vh, 40rem);
-    width: 100%;
-    flex: none;
+    display: block !important;
+    position: relative !important;
+    aspect-ratio: 3 / 4 !important;
+    min-height: clamp(24rem, 65vh, 42rem) !important;
+    height: clamp(24rem, 65vh, 42rem) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+    overflow: hidden !important;
   }
 }
 
@@ -3418,6 +3491,8 @@
 .product-storefront-gallery__hit {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: 1;
 }
 
@@ -3430,12 +3505,16 @@
   width: 100%;
   height: 100%;
   min-height: 0;
+  display: block;
 }
 
-/* PDP hero: fill frame (cover) but crop from the middle, not left-heavy zoom */
+/* PDP hero: fill frame (cover) but crop from natural top-center portrait focal point */
 .product-storefront-gallery .catalog-thumb__img {
+  width: 100%;
+  height: 100%;
+  display: block;
   object-fit: cover;
-  object-position: center center;
+  object-position: center 20%;
 }
 
 .product-storefront-gallery__codes {
@@ -3467,6 +3546,10 @@
   flex-direction: column;
   gap: 0.35rem;
   flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.4rem 0.5rem;
   border-radius: 12px;
   border: 1px solid rgba(107, 93, 82, 0.12);
@@ -3487,6 +3570,9 @@
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .pdp-storefront-rail__nav {
@@ -3521,7 +3607,15 @@
   padding: 0.2rem 0;
   flex: 1;
   min-width: 0;
-  scrollbar-width: thin;
+  max-width: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.pdp-storefront-rail__scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .pdp-storefront-rail__thumb {
@@ -6440,6 +6534,9 @@
   border-top: 1px solid rgba(212, 168, 83, 0.28);
   border-bottom: 1px solid rgba(139, 69, 19, 0.14);
   background: linear-gradient(180deg, #fffdf9 0%, #faf3e6 100%);
+  overflow-x: clip;
+  max-width: 100vw;
+  box-sizing: border-box;
 }
 
 .shell-subnav__inner {
@@ -6451,11 +6548,14 @@
   gap: 0.25rem;
   overflow-x: auto;
   scrollbar-width: none;
+  -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
 }
 
 .shell-subnav__inner::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .shell-subnav__link {

@@ -351,7 +351,7 @@ function SkuMatrixProductGallery({
   const skuText =
     selectedSkuCode?.trim() ||
     (product.skuCodes?.length ? product.skuCodes.filter((c) => c.trim()).join(" · ") : "");
-  const showTopRail = anglesForSku.length > 0 && (anglesForSku.length > 1 || facets.length > 1);
+  const showTopRail = anglesForSku.length > 1;
 
   return (
     <div className="product-storefront-gallery">
