@@ -1,6 +1,6 @@
 import { getAtPath } from "@webkitfxv2/core-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import type { AuthState } from "../auth/AuthContext.js";
 import { useCart } from "../cart/CartContext.js";
 import type { ShellConfig, ShellNavItem } from "../config/shell.types.js";
@@ -42,6 +42,8 @@ export function JsonHeader({
   onContinueGuest,
 }: JsonHeaderProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isPdp = location.pathname.startsWith("/p/");
   const { totalQuantity: cartQty } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -212,73 +214,75 @@ export function JsonHeader({
         </div>
       </div>
 
-      <nav className="shell-subnav" aria-label="Explore saree collections">
-        <div className="shell-subnav__inner">
-          <NavLink
-            to="/explore"
-            end
-            className={({ isActive }) =>
-              ["shell-subnav__link", "shell-subnav__link--featured", isActive ? "shell-subnav__link--active" : ""]
-                .filter(Boolean)
-                .join(" ")
-            }
-          >
-            <IconGlyph name="sparkle" className="shell-subnav__icon" />
-            <span>Explore</span>
-          </NavLink>
-          <NavLink
-            to="/browse/silk"
-            className={({ isActive }) =>
-              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
-            }
-          >
-            Silk Sarees
-          </NavLink>
-          <NavLink
-            to="/browse/kanjeevaram"
-            className={({ isActive }) =>
-              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
-            }
-          >
-            Kanjeevaram
-          </NavLink>
-          <Link to="/search?q=banarasi" className="shell-subnav__link">
-            Banarasi
-          </Link>
-          <NavLink
-            to="/browse/kalamkari"
-            className={({ isActive }) =>
-              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
-            }
-          >
-            Kalamkari
-          </NavLink>
-          <Link to="/search?q=zari" className="shell-subnav__link">
-            Bridal &amp; Zari
-          </Link>
-          <NavLink
-            to="/search"
-            end
-            className={({ isActive }) =>
-              ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
-            }
-          >
-            All Sarees
-          </NavLink>
-          {auth.status === "signedIn" && auth.role === "vendor" ? (
+      {!isPdp ? (
+        <nav className="shell-subnav" aria-label="Explore saree collections">
+          <div className="shell-subnav__inner">
             <NavLink
-              to="/vendor/products"
+              to="/explore"
+              end
               className={({ isActive }) =>
-                ["shell-subnav__link", "shell-subnav__link--vendor", isActive ? "shell-subnav__link--active" : ""]
+                ["shell-subnav__link", "shell-subnav__link--featured", isActive ? "shell-subnav__link--active" : ""]
                   .filter(Boolean)
                   .join(" ")
               }
             >
-              My products
+              <IconGlyph name="sparkle" className="shell-subnav__icon" />
+              <span>Explore</span>
             </NavLink>
-          ) : null}
-        </div>
-      </nav>
+            <NavLink
+              to="/browse/silk"
+              className={({ isActive }) =>
+                ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+              }
+            >
+              Silk Sarees
+            </NavLink>
+            <NavLink
+              to="/browse/kanjeevaram"
+              className={({ isActive }) =>
+                ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+              }
+            >
+              Kanjeevaram
+            </NavLink>
+            <Link to="/search?q=banarasi" className="shell-subnav__link">
+              Banarasi
+            </Link>
+            <NavLink
+              to="/browse/kalamkari"
+              className={({ isActive }) =>
+                ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+              }
+            >
+              Kalamkari
+            </NavLink>
+            <Link to="/search?q=zari" className="shell-subnav__link">
+              Bridal &amp; Zari
+            </Link>
+            <NavLink
+              to="/search"
+              end
+              className={({ isActive }) =>
+                ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
+              }
+            >
+              All Sarees
+            </NavLink>
+            {auth.status === "signedIn" && auth.role === "vendor" ? (
+              <NavLink
+                to="/vendor/products"
+                className={({ isActive }) =>
+                  ["shell-subnav__link", "shell-subnav__link--vendor", isActive ? "shell-subnav__link--active" : ""]
+                    .filter(Boolean)
+                    .join(" ")
+                }
+              >
+                My products
+              </NavLink>
+            ) : null}
+          </div>
+        </nav>
+      ) : null}
 
       {mobileOpen ? (
         <nav className="shell-mobile-nav" aria-label="Mobile primary">

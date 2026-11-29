@@ -322,13 +322,71 @@ function SkuMatrixProductGallery({
   const goColor = useCallback(
     (delta: number) => {
       if (facets.length <= 1) return;
-      const cur = bottomActive >= 0 ? bottomActive : 0;
-      const next = (cur + delta + facets.length) % facets.length;
-      const f = facets[next];
-      if (f) setSelectedSkuId(f.skuId);
+      setSelectedSkuId((prevId) => {
+        const cur = facets.findIndex((f) => f.skuId === prevId);
+        const validCur = cur >= 0 ? cur : 0;
+        const next = (validCur + delta + facets.length) % facets.length;
+        return facets[next]?.skuId ?? prevId;
+      });
     },
-    [bottomActive, facets]
+    [facets]
   );
+
+  const canNavigate = anglesForSku.length > 1 || facets.length > 1;
+
+  const stepImage = useCallback(
+    (delta: number) => {
+      if (anglesForSku.length > 1) {
+        if (delta > 0) {
+          if (angleIdx < anglesForSku.length - 1) {
+            setAngleIdx((i) => i + 1);
+          } else if (facets.length > 1) {
+            goColor(1);
+            setAngleIdx(0);
+          } else {
+            setAngleIdx(0);
+          }
+        } else {
+          if (angleIdx > 0) {
+            setAngleIdx((i) => i - 1);
+          } else if (facets.length > 1) {
+            goColor(-1);
+            setAngleIdx(0);
+          } else {
+            setAngleIdx(anglesForSku.length - 1);
+          }
+        }
+      } else if (facets.length > 1) {
+        goColor(delta);
+      }
+    },
+    [angleIdx, anglesForSku.length, facets.length, goColor]
+  );
+
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current == null || touchStartY.current == null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+    const dx = endX - touchStartX.current;
+    const dy = endY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) {
+        stepImage(1);
+      } else {
+        stepImage(-1);
+      }
+    }
+  };
 
   const selectedSkuCode = facets.find((f) => f.skuId === selectedSkuId)?.skuCode ?? "";
 
@@ -371,7 +429,11 @@ function SkuMatrixProductGallery({
         />
       ) : null}
 
-      <div className="product-storefront-gallery__frame">
+      <div
+        className="product-storefront-gallery__frame"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <button
           type="button"
           className="product-storefront-gallery__expand"
@@ -386,30 +448,30 @@ function SkuMatrixProductGallery({
         >
           Full screen
         </button>
-        {anglesForSku.length > 1 ? (
+        {canNavigate ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
             onClick={(e) => {
               e.stopPropagation();
-              goMain(-1);
+              stepImage(-1);
             }}
-            aria-label="Previous angle"
-            title="Previous angle (Left arrow)"
+            aria-label="Previous image"
+            title="Previous image (Left arrow)"
           >
             ‹
           </button>
         ) : null}
-        {anglesForSku.length > 1 ? (
+        {canNavigate ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
             onClick={(e) => {
               e.stopPropagation();
-              goMain(1);
+              stepImage(1);
             }}
-            aria-label="Next angle"
-            title="Next angle (Right arrow)"
+            aria-label="Next image"
+            title="Next image (Right arrow)"
           >
             ›
           </button>
@@ -428,14 +490,14 @@ function SkuMatrixProductGallery({
             )
           }
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" && anglesForSku.length > 1) {
+            if (e.key === "ArrowLeft" && canNavigate) {
               e.preventDefault();
-              goMain(-1);
+              stepImage(-1);
               return;
             }
-            if (e.key === "ArrowRight" && anglesForSku.length > 1) {
+            if (e.key === "ArrowRight" && canNavigate) {
               e.preventDefault();
-              goMain(1);
+              stepImage(1);
               return;
             }
             if (e.key === "ArrowUp" && facets.length > 1) {
@@ -583,6 +645,41 @@ function LegacyProductStorefrontGallery({
     [angles.length, bottomActive, colors.length]
   );
 
+  const canNavigateLegacy = unified.length > 1;
+
+  const stepLegacyImage = useCallback(
+    (delta: number) => {
+      if (unified.length <= 1) return;
+      setMainIdx((i) => (i + delta + unified.length) % unified.length);
+    },
+    [unified.length]
+  );
+
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current == null || touchStartY.current == null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+    const dx = endX - touchStartX.current;
+    const dy = endY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) {
+        stepLegacyImage(1);
+      } else {
+        stepLegacyImage(-1);
+      }
+    }
+  };
+
   const legacySkuDetail = useMemo((): StorefrontGallerySkuDetail => {
     const sid = (mainSlide?.skuId ?? "").trim();
     if (sid) {
@@ -626,7 +723,11 @@ function LegacyProductStorefrontGallery({
         />
       ) : null}
 
-      <div className="product-storefront-gallery__frame">
+      <div
+        className="product-storefront-gallery__frame"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <button
           type="button"
           className="product-storefront-gallery__expand"
@@ -638,30 +739,30 @@ function LegacyProductStorefrontGallery({
         >
           Full screen
         </button>
-        {angles.length > 1 ? (
+        {canNavigateLegacy ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
             onClick={(e) => {
               e.stopPropagation();
-              goAngle(-1);
+              stepLegacyImage(-1);
             }}
-            aria-label="Previous angle"
-            title="Previous angle (Left arrow)"
+            aria-label="Previous image"
+            title="Previous image (Left arrow)"
           >
             ‹
           </button>
         ) : null}
-        {angles.length > 1 ? (
+        {canNavigateLegacy ? (
           <button
             type="button"
             className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
             onClick={(e) => {
               e.stopPropagation();
-              goAngle(1);
+              stepLegacyImage(1);
             }}
-            aria-label="Next angle"
-            title="Next angle (Right arrow)"
+            aria-label="Next image"
+            title="Next image (Right arrow)"
           >
             ›
           </button>
@@ -675,14 +776,14 @@ function LegacyProductStorefrontGallery({
           className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
           onClick={() => onRequestFullView(fullViewGalleryIndex)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" && angles.length > 1) {
+            if (e.key === "ArrowLeft" && canNavigateLegacy) {
               e.preventDefault();
-              goAngle(-1);
+              stepLegacyImage(-1);
               return;
             }
-            if (e.key === "ArrowRight" && angles.length > 1) {
+            if (e.key === "ArrowRight" && canNavigateLegacy) {
               e.preventDefault();
-              goAngle(1);
+              stepLegacyImage(1);
               return;
             }
             if (e.key === "ArrowUp" && colors.length > 1) {
