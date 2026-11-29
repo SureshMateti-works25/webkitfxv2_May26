@@ -3274,16 +3274,6 @@
   max-height: none;
 }
 
-@media (max-width: 819px) {
-  .product-storefront-gallery {
-    height: auto;
-  }
-
-  .product-storefront-gallery__frame {
-    min-height: clamp(22rem, 68vh, 36rem);
-  }
-}
-
 .product-storefront-gallery--empty {
   height: auto;
   max-height: none;
@@ -3306,6 +3296,22 @@
   overflow: hidden;
   background: var(--nistta-cream-muted);
   border: 1px solid rgba(107, 93, 82, 0.12);
+}
+
+@media (max-width: 819px) {
+  .product-storefront-gallery {
+    height: auto;
+    min-height: 0;
+  }
+
+  .product-storefront-gallery__frame {
+    /* Mobile main image frame: portrait saree aspect ratio & clear prominent height */
+    aspect-ratio: 3 / 4;
+    min-height: clamp(24rem, 65vh, 40rem);
+    height: clamp(24rem, 65vh, 40rem);
+    width: 100%;
+    flex: none;
+  }
 }
 
 .product-storefront-gallery__expand {

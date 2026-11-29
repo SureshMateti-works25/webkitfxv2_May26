@@ -197,6 +197,7 @@ if (!app.Environment.IsDevelopment()
     await CommerceDevDataSeeder.EnsureProductTypesLookupAndLinkCategoriesParentAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureProductCategoriesLookupTypeAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureDevSareeProductCategoryLookupsAsync(dbAisles);
+    await CommerceDevDataSeeder.EnsureBanarasiSareeColorsSplitAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureProductCategoryLookupParentTypesAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureKalamkariCategoryAsync(dbAisles);
     await CommerceDevDataSeeder.EnsureCafeOrderWorkflowLookupsAsync(dbAisles);

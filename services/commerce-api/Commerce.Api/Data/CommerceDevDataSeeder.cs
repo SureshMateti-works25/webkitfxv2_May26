@@ -480,6 +480,96 @@ public static class CommerceDevDataSeeder
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Idempotent: if product `p_26bcc94d2ca9` (or slug "banarasi") has multiple front photos assigned to a single SKU,
+    /// splits them into distinct colour SKUs so the storefront displays the full color palette swatch rail.
+    /// </summary>
+    public static async Task EnsureBanarasiSareeColorsSplitAsync(CommerceDbContext db, CancellationToken ct = default)
+    {
+        var product = await db.Products.FirstOrDefaultAsync(p => p.Id == "p_26bcc94d2ca9" || p.Slug == "banarasi", ct);
+        if (product is null) return;
+
+        var mediaList = await db.ProductMedia
+            .Include(pm => pm.MediaAsset)
+            .Where(pm => pm.ProductId == product.Id)
+            .OrderBy(pm => pm.SortOrder)
+            .ThenBy(pm => pm.Id)
+            .ToListAsync(ct);
+
+        if (mediaList.Count <= 1) return;
+
+        var distinctSkuIds = mediaList.Select(m => m.SkuId).Where(s => !string.IsNullOrEmpty(s)).Distinct().ToList();
+        if (distinctSkuIds.Count > 1) return; // already split into separate SKUs!
+
+        var colorNames = new[]
+        {
+            ("SKU-Ban-Blue-01", "Royal Blue"),
+            ("SKU-Ban-Wine-02", "Wine Maroon"),
+            ("SKU-Ban-Pink-03", "Rani Pink"),
+            ("SKU-Ban-Navy-04", "Midnight Navy"),
+            ("SKU-Ban-Purple-05", "Rich Purple"),
+            ("SKU-Ban-Magenta-06", "Magenta"),
+            ("SKU-Ban-Teal-07", "Deep Teal")
+        };
+
+        var existingSkus = await db.Skus.Where(s => s.ProductId == product.Id).ToListAsync(ct);
+        var defaultLocation = await db.Locations.FirstOrDefaultAsync(l => l.TenantId == product.TenantId, ct);
+
+        for (int i = 0; i < mediaList.Count; i++)
+        {
+            var pm = mediaList[i];
+            var (skuCode, _) = i < colorNames.Length ? colorNames[i] : ($"SKU-Ban-Color-{i + 1:D2}", $"Color {i + 1}");
+
+            var sku = existingSkus.FirstOrDefault(s => string.Equals(s.SkuCode, skuCode, StringComparison.OrdinalIgnoreCase));
+            if (sku is null)
+            {
+                if (i == 0 && existingSkus.Count == 1)
+                {
+                    sku = existingSkus[0];
+                    sku.SkuCode = skuCode;
+                }
+                else
+                {
+                    sku = new Sku
+                    {
+                        Id = "sku_" + Guid.NewGuid().ToString("N")[..12],
+                        TenantId = product.TenantId,
+                        ProductId = product.Id,
+                        SkuCode = skuCode,
+                        Status = "active",
+                        ListPriceMinor = product.MinPriceMinor,
+                        CompareAtPriceMinor = null
+                    };
+                    db.Skus.Add(sku);
+                    existingSkus.Add(sku);
+                }
+            }
+
+            pm.SkuId = sku.Id;
+            pm.Role = "front";
+            pm.SortOrder = i;
+
+            if (defaultLocation is not null)
+            {
+                var hasStock = await db.InventoryPositions.AnyAsync(ip => ip.SkuId == sku.Id && ip.LocationId == defaultLocation.Id, ct);
+                if (!hasStock)
+                {
+                    db.InventoryPositions.Add(new InventoryPosition
+                    {
+                        Id = "ip_" + Guid.NewGuid().ToString("N")[..12],
+                        SkuId = sku.Id,
+                        LocationId = defaultLocation.Id,
+                        OnHand = 10,
+                        Reserved = 0,
+                        UpdatedAt = DateTimeOffset.UtcNow
+                    });
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
     private static Task UpsertProductCategoryLookupAsync(
         CommerceDbContext db,
         string tenantId,

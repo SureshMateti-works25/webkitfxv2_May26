@@ -74,8 +74,9 @@ public static class VendorProductEndpoints
             pageSize = 24;
         pageSize = Math.Min(pageSize, 100);
 
+        var isAdmin = user.IsInRole("admin");
         var q = db.Products.AsNoTracking()
-            .Where(p => p.TenantId == tenantId && p.VendorPortalUserId == uid);
+            .Where(p => p.TenantId == tenantId && (isAdmin || p.VendorPortalUserId == uid));
 
         var total = await q.CountAsync(ct);
         var raw = await q
@@ -204,8 +205,9 @@ public static class VendorProductEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var p = await db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && x.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && (isAdmin || x.VendorPortalUserId == uid), ct);
         if (p is null)
             return Results.NotFound();
 
@@ -341,8 +343,9 @@ public static class VendorProductEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var product = await db.Products
-            .FirstOrDefaultAsync(p => p.Id == productId && p.TenantId == tenantId && p.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(p => p.Id == productId && p.TenantId == tenantId && (isAdmin || p.VendorPortalUserId == uid), ct);
         if (product is null)
             return Results.NotFound();
 
@@ -449,8 +452,9 @@ public static class VendorProductEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var product = await db.Products
-            .FirstOrDefaultAsync(p => p.Id == productId && p.TenantId == tenantId && p.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(p => p.Id == productId && p.TenantId == tenantId && (isAdmin || p.VendorPortalUserId == uid), ct);
         if (product is null)
             return Results.NotFound();
 

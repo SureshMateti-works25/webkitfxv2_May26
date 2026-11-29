@@ -100,16 +100,36 @@ export function BulkColorMediaUploader({
   const savedSkus = existingSkus.filter((s) => s.id.trim().length > 0);
   const isBusy = disabled || uploading;
 
+  const autoNumberColors = () => {
+    setRows((prev) =>
+      prev.map((r, i) => {
+        const num = String(existingSkus.length + i + 1).padStart(2, "0");
+        return {
+          ...r,
+          targetSkuId: CREATE_NEW_SKU,
+          newSkuCode: `Color-${num}`,
+        };
+      })
+    );
+  };
+
   const addFiles = (files: File[]) => {
     if (files.length === 0) return;
     onError(null);
-    const additions: StagedColorRow[] = files.map((file, i) => ({
-      uid: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
-      file,
-      previewUrl: URL.createObjectURL(file),
-      targetSkuId: matchExistingSkuId(file.name, savedSkus),
-      newSkuCode: deriveSkuCodeFromFilename(file.name),
-    }));
+    const additions: StagedColorRow[] = files.map((file, i) => {
+      const derived = deriveSkuCodeFromFilename(file.name);
+      const isGeneric = /^([a-z_-]*\d+|image|img|photo|whatsapp.*|dsc.*)$/i.test(derived);
+      const suggestedSku = isGeneric
+        ? `Color-${String(existingSkus.length + rows.length + i + 1).padStart(2, "0")}`
+        : derived;
+      return {
+        uid: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        targetSkuId: CREATE_NEW_SKU,
+        newSkuCode: suggestedSku,
+      };
+    });
     setRows((prev) => [...prev, ...additions]);
   };
 
@@ -291,6 +311,15 @@ export function BulkColorMediaUploader({
             </button>
             <button
               type="button"
+              className="shell-btn shell-btn--ghost"
+              disabled={isBusy}
+              onClick={autoNumberColors}
+              title="Auto-name all rows as Color-01, Color-02, etc."
+            >
+              Auto-name colours (Color 1, 2…)
+            </button>
+            <button
+              type="button"
               className="shell-btn shell-btn--outline"
               disabled={isBusy}
               onClick={clearRows}
@@ -300,6 +329,43 @@ export function BulkColorMediaUploader({
           </>
         ) : null}
       </div>
+
+      {(() => {
+        if (rows.length <= 1) return null;
+        const first = rows[0]?.targetSkuId;
+        const allSame = first && first !== CREATE_NEW_SKU && rows.every((r) => r.targetSkuId === first);
+        if (!allSame) return null;
+        const skuLabel = savedSkus.find((s) => s.id === first)?.skuCode ?? "selected SKU";
+        return (
+          <div
+            style={{
+              margin: "0.6rem 0",
+              padding: "0.65rem 0.85rem",
+              background: "#fff8e6",
+              border: "1px solid #f6d28b",
+              borderRadius: "8px",
+              color: "#744210",
+              fontSize: "0.86rem",
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "0.5rem 0.8rem",
+            }}
+            role="status"
+          >
+            <span>
+              ⚠️ <strong>All photos are assigned to the same variant ({skuLabel}).</strong> On the storefront, each distinct colour must have its own SKU to appear in the <strong>COLOURS</strong> rail.
+            </span>
+            <button
+              type="button"
+              className="shell-btn shell-btn--sm shell-btn--primary"
+              onClick={autoNumberColors}
+            >
+              Split into separate colour SKUs
+            </button>
+          </div>
+        );
+      })()}
 
       {rows.length > 0 ? (
         <div className="vendor-table-wrap vendor-media-bulk-table-wrap">

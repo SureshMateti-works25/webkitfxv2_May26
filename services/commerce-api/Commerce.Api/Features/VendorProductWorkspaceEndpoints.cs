@@ -56,8 +56,9 @@ public static class VendorProductWorkspaceEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var p = await db.Products.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && x.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && (isAdmin || x.VendorPortalUserId == uid), ct);
         if (p is null)
             return Results.NotFound();
 
@@ -190,8 +191,9 @@ public static class VendorProductWorkspaceEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var product = await db.Products
-            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && x.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && (isAdmin || x.VendorPortalUserId == uid), ct);
         if (product is null)
             return Results.NotFound();
 
@@ -455,8 +457,9 @@ public static class VendorProductWorkspaceEndpoints
         if (string.IsNullOrEmpty(uid))
             return Results.Unauthorized();
 
+        var isAdmin = user.IsInRole("admin");
         var product = await db.Products
-            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && x.VendorPortalUserId == uid, ct);
+            .FirstOrDefaultAsync(x => x.Id == productId && x.TenantId == tenantId && (isAdmin || x.VendorPortalUserId == uid), ct);
         if (product is null)
             return Results.NotFound();
 
