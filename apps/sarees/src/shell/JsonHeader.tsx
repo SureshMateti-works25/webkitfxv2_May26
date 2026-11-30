@@ -90,6 +90,18 @@ export function JsonHeader({
     return () => document.removeEventListener("mousedown", onDoc);
   }, [profileOpen]);
 
+  const handleDeptMouseEnter = (deptId: string) => {
+    if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
+      setOpenDeptId(deptId);
+    }
+  };
+
+  const handleNavMouseLeave = () => {
+    if (typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches) {
+      setOpenDeptId(null);
+    }
+  };
+
   useEffect(() => {
     setOpenDeptId(null);
   }, [location.pathname]);
@@ -247,7 +259,7 @@ export function JsonHeader({
           className="shell-subnav"
           aria-label="Explore saree collections"
           ref={subnavWrapRef}
-          onMouseLeave={() => setOpenDeptId(null)}
+          onMouseLeave={handleNavMouseLeave}
         >
           <div className="shell-subnav__inner">
             <NavLink
@@ -258,7 +270,7 @@ export function JsonHeader({
                   .filter(Boolean)
                   .join(" ")
               }
-              onMouseEnter={() => setOpenDeptId(null)}
+              onMouseEnter={handleNavMouseLeave}
             >
               <IconGlyph name="sparkle" className="shell-subnav__icon" />
               <span>Explore</span>
@@ -267,14 +279,20 @@ export function JsonHeader({
             {ENTERPRISE_SAREE_DEPARTMENTS.map((dept) => {
               const isOpen = openDeptId === dept.id;
               return (
-                <div key={dept.id} className="shell-subnav__group">
+                <div
+                  key={dept.id}
+                  className="shell-subnav__group"
+                  onMouseEnter={() => handleDeptMouseEnter(dept.id)}
+                >
                   <button
                     type="button"
                     className={`shell-subnav__link shell-subnav__dept-btn${isOpen ? " shell-subnav__link--active" : ""}`}
                     aria-expanded={isOpen}
                     aria-haspopup="true"
-                    onMouseEnter={() => setOpenDeptId(dept.id)}
-                    onClick={() => setOpenDeptId((cur) => (cur === dept.id ? null : dept.id))}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpenDeptId((cur) => (cur === dept.id ? null : dept.id));
+                    }}
                   >
                     <span>{dept.label}</span>
                     <svg
@@ -302,7 +320,7 @@ export function JsonHeader({
               className={({ isActive }) =>
                 ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
               }
-              onMouseEnter={() => setOpenDeptId(null)}
+              onMouseEnter={handleNavMouseLeave}
             >
               All Sarees
             </NavLink>
@@ -314,7 +332,7 @@ export function JsonHeader({
                     .filter(Boolean)
                     .join(" ")
                 }
-                onMouseEnter={() => setOpenDeptId(null)}
+                onMouseEnter={handleNavMouseLeave}
               >
                 My products
               </NavLink>
