@@ -42,6 +42,7 @@ export function LookupAdminPage() {
   const [listVersion, setListVersion] = useState(0);
   const [formResetKey, setFormResetKey] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
   const [valuesSearchQuery, setValuesSearchQuery] = useState("");
   const [typesSearchQuery, setTypesSearchQuery] = useState("");
@@ -336,6 +337,7 @@ export function LookupAdminPage() {
         );
         if (!confirmed) return;
 
+        setDeletingId(entry.id);
         // Automatically unlink all dependencies before deletion
         for (const dep of dependentEntries) {
           try {
@@ -354,6 +356,7 @@ export function LookupAdminPage() {
       } else {
         const confirmed = window.confirm(`Are you sure you want to delete "${entry.label}"?`);
         if (!confirmed) return;
+        setDeletingId(entry.id);
       }
 
       try {
@@ -361,6 +364,8 @@ export function LookupAdminPage() {
         bumpList();
       } catch (e) {
         setFormError(formatCommerceApiError(e));
+      } finally {
+        setDeletingId(null);
       }
     },
     [token, bumpList, entries]
@@ -883,6 +888,23 @@ export function LookupAdminPage() {
                   </button>
                 </div>
               </div>
+              {formError && !showAddEntryForm ? (
+                <div
+                  className="lookup-admin-page__form-error"
+                  style={{
+                    margin: "0.75rem 0",
+                    padding: "0.75rem 1rem",
+                    borderRadius: "8px",
+                    background: "#fef2f2",
+                    border: "1px solid #f87171",
+                    color: "#991b1b",
+                    fontWeight: 500,
+                  }}
+                  role="alert"
+                >
+                  {formError}
+                </div>
+              ) : null}
               {typesSearchQuery.trim() && types.length > 0 ? (
                 <p className="lookup-admin-page__filter-meta" role="status">
                   Showing {filteredTypes.length} of {types.length} types
@@ -1122,6 +1144,23 @@ export function LookupAdminPage() {
                   </button>
                 </div>
               </div>
+              {formError && !showAddEntryForm ? (
+                <div
+                  className="lookup-admin-page__form-error"
+                  style={{
+                    margin: "0.75rem 0",
+                    padding: "0.75rem 1rem",
+                    borderRadius: "8px",
+                    background: "#fef2f2",
+                    border: "1px solid #f87171",
+                    color: "#991b1b",
+                    fontWeight: 500,
+                  }}
+                  role="alert"
+                >
+                  {formError}
+                </div>
+              ) : null}
               {valuesSearchQuery.trim() && !listsLoading && entries.length > 0 && !editingEntryId ? (
                 <p className="lookup-admin-page__filter-meta" role="status">
                   Showing {filteredEntries.length} of {entries.length} rows
@@ -1250,10 +1289,10 @@ export function LookupAdminPage() {
                             <button
                               type="button"
                               className="shell-btn shell-btn--ghost lookup-admin-page__delete"
-                              disabled={!token}
+                              disabled={!token || deletingId === e.id}
                               onClick={() => void onDelete(e)}
                             >
-                              Delete
+                              {deletingId === e.id ? "Deleting…" : "Delete"}
                             </button>
                           </div>
                         </>
