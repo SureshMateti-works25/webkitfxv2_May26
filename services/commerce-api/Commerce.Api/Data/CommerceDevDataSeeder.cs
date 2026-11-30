@@ -371,25 +371,14 @@ public static class CommerceDevDataSeeder
             },
             new LookupValue
             {
-                Id = "cat_saree",
-                TenantId = tid,
-                LookupTypeId = "product_categories",
-                Code = "sarees",
-                Label = "Sarees",
-                SortOrder = 10,
-                ParentValueId = null,
-                MerchandisingParentId = null
-            },
-            new LookupValue
-            {
                 Id = "cat_silk",
                 TenantId = tid,
                 LookupTypeId = "product_categories",
                 Code = "silk",
                 Label = "Silk sarees",
                 SortOrder = 20,
-                ParentValueId = null,
-                MerchandisingParentId = "cat_saree"
+                ParentValueId = "app_sr",
+                MerchandisingParentId = null
             },
             new LookupValue
             {
@@ -399,7 +388,7 @@ public static class CommerceDevDataSeeder
                 Code = "kanjeevaram",
                 Label = "Kanjeevaram",
                 SortOrder = 30,
-                ParentValueId = null,
+                ParentValueId = "app_sr",
                 MerchandisingParentId = "cat_silk"
             });
 
@@ -425,13 +414,6 @@ public static class CommerceDevDataSeeder
             .Where(v => v.TenantId == tid && v.LookupTypeId == lt && v.Id == "cat_silk")
             .Select(v => v.Id)
             .FirstOrDefaultAsync(ct);
-        if (string.IsNullOrEmpty(merchParent))
-        {
-            merchParent = await db.LookupValues.AsNoTracking()
-                .Where(v => v.TenantId == tid && v.LookupTypeId == lt && v.Id == "cat_saree")
-                .Select(v => v.Id)
-                .FirstOrDefaultAsync(ct);
-        }
 
         db.LookupValues.Add(new LookupValue
         {
@@ -465,7 +447,46 @@ public static class CommerceDevDataSeeder
         "t1/p_gr_demo_dairy/hero.jpg",
     };
 
-    /// <summary>Idempotent: saree merchandising rows under <c>product_categories</c> for tenant <c>t1</c> (clears broken demo keys without overwriting real uploads).</summary>
+    /// <summary>
+    /// Removes the redundant, generic top-level "Sarees" category (cat_saree) from product_categories for enterprise saree catalog.
+    /// Unlinks any merchandising parent pointing to it and cleans up lookup and category mappings.
+    /// </summary>
+    private static async Task RemoveGenericSareeCategoryAsync(CommerceDbContext db, CancellationToken ct = default)
+    {
+        const string tid = "t1";
+        const string lt = "product_categories";
+
+        // 1. Unlink any category whose MerchandisingParentId points to cat_saree or sarees
+        var children = await db.LookupValues
+            .Where(v => v.TenantId == tid && v.LookupTypeId == lt && (v.MerchandisingParentId == "cat_saree" || v.MerchandisingParentId == "sarees"))
+            .ToListAsync(ct);
+        foreach (var ch in children)
+        {
+            ch.MerchandisingParentId = null;
+        }
+
+        // 2. Remove any product mapping to cat_saree
+        var productCats = await db.ProductCategories
+            .Where(pc => pc.CategoryId == "cat_saree")
+            .ToListAsync(ct);
+        if (productCats.Count > 0)
+        {
+            db.ProductCategories.RemoveRange(productCats);
+        }
+
+        // 3. Remove the cat_saree lookup value itself
+        var catSareeList = await db.LookupValues
+            .Where(v => v.TenantId == tid && v.LookupTypeId == lt && (v.Id == "cat_saree" || v.Code == "sarees"))
+            .ToListAsync(ct);
+        if (catSareeList.Count > 0)
+        {
+            db.LookupValues.RemoveRange(catSareeList);
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Idempotent: enterprise saree categories under <c>product_categories</c> for tenant <c>t1</c>, mapped to application type <c>app_sr</c>.</summary>
     public static async Task EnsureDevSareeProductCategoryLookupsAsync(CommerceDbContext db, CancellationToken ct = default)
     {
         const string tid = "t1";
@@ -473,10 +494,36 @@ public static class CommerceDevDataSeeder
         if (!await db.LookupTypes.AnyAsync(t => t.TenantId == tid && t.Id == lt, ct))
             return;
 
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_saree", "sarees", "Sarees", 10, null, null, "app_sr", ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk sarees", 20, "cat_saree", null, "app_sr", ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 30, "cat_silk", null, "app_sr", ct);
-        await UpsertProductCategoryLookupAsync(db, tid, "pcat_kalamkari", "kalamkari", "Kalamkari", 35, "cat_silk", null, "app_sr", ct);
+        // Cleanse redundant generic "Sarees" category
+        await RemoveGenericSareeCategoryAsync(db, ct);
+
+        // Enterprise Multi-Dimensional Saree Taxonomy (mapped to app_sr):
+        // 1. Traditional & Heritage Weaves
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_kan", "kanjeevaram", "Kanjeevaram", 10, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_banarasi", "banarasi", "Banarasi", 15, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_paithani", "paithani", "Paithani", 20, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_chanderi", "chanderi", "Chanderi & Maheshwari", 25, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_ikat", "ikat-patola", "Pochampally Ikat & Patola", 30, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_gadwal", "gadwal-uppada", "Gadwal & Uppada", 35, null, null, "app_sr", ct);
+
+        // 2. Material & Fabric Types
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_silk", "silk", "Silk Sarees", 40, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_organza", "organza-tissue", "Organza & Tissue", 45, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_georgette", "georgette-chiffon", "Georgette & Chiffon", 50, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_linen_cotton", "linen-cotton", "Linen & Cotton", 55, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_crepe_satin", "crepe-satin", "Crepe & Satin", 60, null, null, "app_sr", ct);
+
+        // 3. Artisanal Crafts, Designs & Handlooms
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_handloom", "handlooms", "Pure Handlooms", 65, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "pcat_kalamkari", "kalamkari", "Kalamkari", 70, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_bandhani", "bandhani", "Bandhani & Leheriya", 75, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_zari", "zari-embroidery", "Zari & Embroidery", 80, null, null, "app_sr", ct);
+
+        // 4. Occasions & Collections
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_bridal", "bridal-heritage", "Bridal Heritage", 85, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_festive", "festive", "Festive Celebrations", 90, null, null, "app_sr", ct);
+        await UpsertProductCategoryLookupAsync(db, tid, "cat_daily", "daily-wear", "Daily & Office Elegance", 95, null, null, "app_sr", ct);
+
         await db.SaveChangesAsync(ct);
     }
 
@@ -635,7 +682,8 @@ public static class CommerceDevDataSeeder
         CancellationToken ct)
     {
         const string lt = "product_categories";
-        var row = await db.LookupValues.FirstOrDefaultAsync(v => v.TenantId == tenantId && v.Id == id, ct);
+        var row = await db.LookupValues.FirstOrDefaultAsync(
+            v => v.TenantId == tenantId && v.LookupTypeId == lt && (v.Id == id || v.Code == code), ct);
         if (row is null)
         {
             db.LookupValues.Add(new LookupValue
@@ -657,7 +705,7 @@ public static class CommerceDevDataSeeder
             row.Label = label;
             row.SortOrder = sortOrder;
             row.MerchandisingParentId = merchandisingParentId;
-            if (parentValueId != null && (row.ParentValueId == null || row.ParentValueId.StartsWith("dept_")))
+            if (parentValueId != null)
             {
                 row.ParentValueId = parentValueId;
             }

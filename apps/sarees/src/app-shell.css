@@ -3435,6 +3435,12 @@
   backdrop-filter: blur(6px);
 }
 
+/* Offset top-end badges inside storefront gallery frame below Full screen button */
+.product-storefront-gallery__frame .product-image-overlays__badge[data-placement="top-end"] {
+  top: 2.5rem;
+  right: 0.5rem;
+}
+
 .product-storefront-gallery__expand:hover {
   background: rgba(15, 23, 42, 0.72);
 }
@@ -7317,6 +7323,18 @@
 @media (max-width: 600px) {
   .product-storefront-accordion {
     height: 380px;
+  }
+
+  .product-storefront-accordion__slice:not(.is-active) .product-storefront-accordion__overlay {
+    display: none;
+  }
+
+  .product-storefront-accordion__slice.is-active {
+    flex: 8 !important;
+  }
+
+  .product-storefront-accordion__slice {
+    min-width: 28px !important;
   }
 }
 
