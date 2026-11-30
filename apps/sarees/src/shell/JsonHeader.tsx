@@ -49,6 +49,10 @@ export function JsonHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [openDeptId, setOpenDeptId] = useState<string | null>(null);
+  const activeDept = useMemo(
+    () => ENTERPRISE_SAREE_DEPARTMENTS.find((d) => d.id === openDeptId) ?? null,
+    [openDeptId]
+  );
   const profileWrapRef = useRef<HTMLDivElement>(null);
   const subnavWrapRef = useRef<HTMLElement>(null);
   const labels = shell.header.sessionLabels;
@@ -87,13 +91,24 @@ export function JsonHeader({
   }, [profileOpen]);
 
   useEffect(() => {
+    setOpenDeptId(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
     if (!openDeptId) return;
     const onDoc = (e: MouseEvent) => {
       const el = subnavWrapRef.current;
       if (el && !el.contains(e.target as Node)) setOpenDeptId(null);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenDeptId(null);
+    };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [openDeptId]);
 
   return (
@@ -228,7 +243,12 @@ export function JsonHeader({
       </div>
 
       {!isPdp ? (
-        <nav className="shell-subnav" aria-label="Explore saree collections" ref={subnavWrapRef}>
+        <nav
+          className="shell-subnav"
+          aria-label="Explore saree collections"
+          ref={subnavWrapRef}
+          onMouseLeave={() => setOpenDeptId(null)}
+        >
           <div className="shell-subnav__inner">
             <NavLink
               to="/explore"
@@ -238,6 +258,7 @@ export function JsonHeader({
                   .filter(Boolean)
                   .join(" ")
               }
+              onMouseEnter={() => setOpenDeptId(null)}
             >
               <IconGlyph name="sparkle" className="shell-subnav__icon" />
               <span>Explore</span>
@@ -246,16 +267,13 @@ export function JsonHeader({
             {ENTERPRISE_SAREE_DEPARTMENTS.map((dept) => {
               const isOpen = openDeptId === dept.id;
               return (
-                <div
-                  key={dept.id}
-                  className={`shell-subnav__group${isOpen ? " shell-subnav__group--open" : ""}`}
-                  onMouseEnter={() => setOpenDeptId(dept.id)}
-                  onMouseLeave={() => setOpenDeptId((cur) => (cur === dept.id ? null : cur))}
-                >
+                <div key={dept.id} className="shell-subnav__group">
                   <button
                     type="button"
                     className={`shell-subnav__link shell-subnav__dept-btn${isOpen ? " shell-subnav__link--active" : ""}`}
                     aria-expanded={isOpen}
+                    aria-haspopup="true"
+                    onMouseEnter={() => setOpenDeptId(dept.id)}
                     onClick={() => setOpenDeptId((cur) => (cur === dept.id ? null : dept.id))}
                   >
                     <span>{dept.label}</span>
@@ -274,33 +292,6 @@ export function JsonHeader({
                       <path d="m1 1 4 4 4-4" />
                     </svg>
                   </button>
-
-                  {isOpen ? (
-                    <div className="shell-subnav__dropdown" role="menu">
-                      <div className="shell-subnav__dropdown-header">
-                        <strong className="shell-subnav__dropdown-title">{dept.label}</strong>
-                        <span className="shell-subnav__dropdown-desc">{dept.description}</span>
-                      </div>
-                      <div className="shell-subnav__dropdown-grid">
-                        {dept.categories.map((c) => (
-                          <NavLink
-                            key={c.slug}
-                            to={`/browse/${encodeURIComponent(c.slug)}`}
-                            role="menuitem"
-                            className={({ isActive }) =>
-                              ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
-                                .filter(Boolean)
-                                .join(" ")
-                            }
-                            onClick={() => setOpenDeptId(null)}
-                          >
-                            <span className="shell-subnav__dropdown-item-label">{c.label}</span>
-                            <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
-                          </NavLink>
-                        ))}
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               );
             })}
@@ -311,6 +302,7 @@ export function JsonHeader({
               className={({ isActive }) =>
                 ["shell-subnav__link", isActive ? "shell-subnav__link--active" : ""].filter(Boolean).join(" ")
               }
+              onMouseEnter={() => setOpenDeptId(null)}
             >
               All Sarees
             </NavLink>
@@ -322,11 +314,62 @@ export function JsonHeader({
                     .filter(Boolean)
                     .join(" ")
                 }
+                onMouseEnter={() => setOpenDeptId(null)}
               >
                 My products
               </NavLink>
             ) : null}
           </div>
+
+          {activeDept ? (
+            <div
+              className="shell-subnav__dropdown-panel"
+              role="region"
+              aria-label={`${activeDept.label} categories`}
+            >
+              <div className="shell-subnav__dropdown-container">
+                <div className="shell-subnav__dropdown-header">
+                  <div className="shell-subnav__dropdown-meta">
+                    <span className="shell-subnav__dropdown-badge">Department</span>
+                    <strong className="shell-subnav__dropdown-title">{activeDept.label}</strong>
+                    <span className="shell-subnav__dropdown-desc">{activeDept.description}</span>
+                  </div>
+                  <NavLink
+                    to={`/search?dept=${encodeURIComponent(activeDept.id)}`}
+                    className="shell-subnav__dropdown-view-all"
+                    onClick={() => setOpenDeptId(null)}
+                  >
+                    <span>Browse all in {activeDept.label}</span>
+                    <span aria-hidden="true">→</span>
+                  </NavLink>
+                </div>
+
+                <div className="shell-subnav__dropdown-grid">
+                  {activeDept.categories.map((c, idx) => (
+                    <NavLink
+                      key={c.slug}
+                      to={`/browse/${encodeURIComponent(c.slug)}`}
+                      className={({ isActive }) =>
+                        ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                      onClick={() => setOpenDeptId(null)}
+                    >
+                      <div className="shell-subnav__dropdown-item-left">
+                        <span className="shell-subnav__dropdown-num">0{idx + 1}</span>
+                        <div className="shell-subnav__dropdown-item-info">
+                          <span className="shell-subnav__dropdown-item-label">{c.label}</span>
+                          <span className="shell-subnav__dropdown-item-sub">View collection</span>
+                        </div>
+                      </div>
+                      <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </nav>
       ) : null}
 
