@@ -1628,8 +1628,9 @@ public static class CommerceDevDataSeeder
     }
 
     /// <summary>
-    /// Optional dev site administrator: set <c>DevSeed:AdminEmail</c> and <c>DevSeed:AdminPassword</c> in configuration
-    /// (e.g. appsettings.Development.json). Skips when either is missing or the email already exists for tenant <c>t1</c>.
+    /// Ensures site administrator accounts exist for tenant <c>t1</c> (role admin).
+    /// Defaults to admin@nistta.com / NisttaAdmin!2026 and siteadmin@example.local / LocalSiteAdmin!1.
+    /// Also elevates known owner email to admin.
     /// </summary>
     public static async Task EnsureDevSiteAdminAsync(
         CommerceDbContext db,
@@ -1638,36 +1639,61 @@ public static class CommerceDevDataSeeder
         ILogger logger,
         CancellationToken ct = default)
     {
-        var email = configuration["DevSeed:AdminEmail"]?.Trim();
-        var password = configuration["DevSeed:AdminPassword"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        const string tid = "t1";
+
+        var adminCredentials = new[]
         {
-            logger.LogDebug("Dev site admin seed skipped (DevSeed:AdminEmail / DevSeed:AdminPassword not set).");
-            return;
+            ("admin@nistta.com", "NisttaAdmin!2026"),
+            ("siteadmin@example.local", "LocalSiteAdmin!1"),
+            (configuration["DevSeed:AdminEmail"]?.Trim() ?? "", configuration["DevSeed:AdminPassword"] ?? "")
+        };
+
+        foreach (var (email, password) in adminCredentials)
+        {
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+                continue;
+
+            var norm = email.Trim().ToUpperInvariant();
+            var existing = await db.PortalUsers.FirstOrDefaultAsync(u => u.TenantId == tid && u.NormalizedEmail == norm, ct);
+            if (existing is not null)
+            {
+                existing.Role = "admin";
+                existing.PasswordHash = passwordHasher.HashPassword(existing, password);
+                existing.LoginDisabled = false;
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation("Ensured admin portal user {Email} (role admin).", email);
+            }
+            else
+            {
+                var id = "u_" + Guid.NewGuid().ToString("N")[..12];
+                var user = new PortalUser
+                {
+                    Id = id,
+                    TenantId = tid,
+                    Email = email.Trim(),
+                    NormalizedEmail = norm,
+                    PasswordHash = "",
+                    Role = "admin",
+                    ProfileJson = null,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    LoginDisabled = false
+                };
+                user.PasswordHash = passwordHasher.HashPassword(user, password);
+                db.PortalUsers.Add(user);
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation("Seeded admin portal user {Email} (role admin).", email);
+            }
         }
 
-        const string tid = "t1";
-        var norm = email.Trim().ToUpperInvariant();
-        if (await db.PortalUsers.AnyAsync(u => u.TenantId == tid && u.NormalizedEmail == norm, ct))
-            return;
-
-        var id = "u_" + Guid.NewGuid().ToString("N")[..12];
-        var user = new PortalUser
+        // Elevate owner vendor account if registered
+        var ownerEmailNorm = "SURESHMATETI.WORKS25@GMAIL.COM";
+        var owner = await db.PortalUsers.FirstOrDefaultAsync(u => u.TenantId == tid && u.NormalizedEmail == ownerEmailNorm, ct);
+        if (owner is not null && owner.Role != "admin")
         {
-            Id = id,
-            TenantId = tid,
-            Email = email,
-            NormalizedEmail = norm,
-            PasswordHash = "",
-            Role = "admin",
-            ProfileJson = null,
-            CreatedAt = DateTimeOffset.UtcNow,
-            LoginDisabled = false
-        };
-        user.PasswordHash = passwordHasher.HashPassword(user, password);
-        db.PortalUsers.Add(user);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("Seeded dev site admin portal user {Email} (role admin).", email);
+            owner.Role = "admin";
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Elevated owner {Email} to admin.", owner.Email);
+        }
     }
 
     /// <summary>Replaces legacy placeholder tenant branding ("Acme Sarees" / "acme") with "Nistta Sarees" / "nistta".</summary>

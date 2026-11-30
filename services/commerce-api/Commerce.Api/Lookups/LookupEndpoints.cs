@@ -540,6 +540,15 @@ public static class LookupEndpoints
 
         Visit(rootId);
 
+        // First, clear any foreign key references from MerchandisingParentId and ProductCategories
+        await db.LookupValues
+            .Where(v => v.TenantId == tenantId && order.Contains(v.MerchandisingParentId!))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.MerchandisingParentId, (string?)null), ct);
+
+        await db.ProductCategories
+            .Where(pc => order.Contains(pc.CategoryId))
+            .ExecuteDeleteAsync(ct);
+
         for (var i = 0; i < order.Count; i++)
         {
             var id = order[i];
