@@ -6652,6 +6652,185 @@
   border-bottom-color: #8b4513;
 }
 
+/* Department dropdown on desktop */
+.shell-subnav__group {
+  position: relative;
+  display: inline-flex;
+}
+
+.shell-subnav__dept-btn {
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  cursor: pointer;
+  appearance: none;
+}
+
+.shell-subnav__caret {
+  margin-left: 0.15rem;
+  transition: transform 0.2s ease;
+}
+
+.shell-subnav__caret--open {
+  transform: rotate(180deg);
+}
+
+.shell-subnav__dropdown {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 100;
+  min-width: 280px;
+  background: #ffffff;
+  border: 1px solid rgba(212, 168, 83, 0.4);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(45, 24, 16, 0.15), 0 2px 8px rgba(45, 24, 16, 0.08);
+  padding: 0.85rem;
+  animation: shellDropdownFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes shellDropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shell-subnav__dropdown-header {
+  padding: 0.35rem 0.5rem 0.6rem;
+  border-bottom: 1px solid rgba(139, 69, 19, 0.1);
+  margin-bottom: 0.45rem;
+}
+
+.shell-subnav__dropdown-title {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #5c2b0c;
+  letter-spacing: 0.02em;
+}
+
+.shell-subnav__dropdown-desc {
+  display: block;
+  font-size: 0.72rem;
+  color: #786252;
+  margin-top: 0.2rem;
+  line-height: 1.35;
+}
+
+.shell-subnav__dropdown-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.shell-subnav__dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #3b2014;
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.shell-subnav__dropdown-item:hover {
+  background: rgba(139, 69, 19, 0.07);
+  color: #8b4513;
+}
+
+.shell-subnav__dropdown-item--active {
+  background: rgba(212, 168, 83, 0.18);
+  color: #8b4513;
+  font-weight: 700;
+}
+
+.shell-subnav__dropdown-arrow {
+  font-size: 0.85rem;
+  color: #b45309;
+  opacity: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  transform: translateX(-4px);
+}
+
+.shell-subnav__dropdown-item:hover .shell-subnav__dropdown-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Mobile drawer department categories */
+.shell-mobile-nav__departments {
+  margin: 0.75rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(139, 69, 19, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.shell-mobile-nav__section-title {
+  font-family: var(--font-heading);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b4513;
+  margin: 0 0.35rem 0.25rem;
+}
+
+.shell-mobile-nav__dept-group {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(212, 168, 83, 0.3);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+}
+
+.shell-mobile-nav__dept-header {
+  margin-bottom: 0.45rem;
+}
+
+.shell-mobile-nav__dept-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #5c2b0c;
+  letter-spacing: 0.02em;
+}
+
+.shell-mobile-nav__dept-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+}
+
+.shell-mobile-nav__dept-link {
+  font-size: 0.76rem !important;
+  padding: 0.4rem 0.5rem !important;
+  color: #3b2014 !important;
+  background: rgba(250, 243, 230, 0.6);
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell-mobile-nav__dept-link:hover,
+.shell-mobile-nav__dept-link.shell-nav-active {
+  background: rgba(212, 168, 83, 0.3) !important;
+  color: #8b4513 !important;
+  font-weight: 600;
+}
+
 .koskii-home {
   background: var(--nistta-cream);
   color: var(--nistta-ink);
@@ -6977,6 +7156,56 @@
 
 .koskii-section__link:hover {
   text-decoration: underline;
+}
+
+/* Saree Department Switcher Tabs */
+.koskii-dept-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.15rem 0.15rem 0.35rem;
+}
+
+.koskii-dept-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.koskii-dept-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.15rem;
+  font-family: var(--font-heading);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #5c2b0c;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(212, 168, 83, 0.4);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 1px 3px rgba(45, 24, 16, 0.04);
+}
+
+.koskii-dept-tab:hover {
+  background: #ffffff;
+  border-color: #8b4513;
+  color: #8b4513;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(45, 24, 16, 0.08);
+}
+
+.koskii-dept-tab--active {
+  background: linear-gradient(135deg, #5c2b0c 0%, #3d1c07 100%);
+  color: #fff9f0 !important;
+  border-color: #5c2b0c;
+  box-shadow: 0 4px 12px rgba(92, 43, 12, 0.25);
 }
 
 /* Portrait Category Grid */

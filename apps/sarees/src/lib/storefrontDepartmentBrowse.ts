@@ -13,6 +13,7 @@ import {
   resolveApplicationTypeLookupTypeIds,
 } from "./applicationTypeLookup.js";
 import { sortedCommerceLookupValues } from "./lookupFormBindings.js";
+import { ENTERPRISE_SAREE_DEPARTMENTS } from "../config/sareeTaxonomy.js";
 
 const PRODUCT_DEPARTMENTS_LOOKUP_TYPE_ID = "product_departments";
 
@@ -289,12 +290,84 @@ export function categoriesForProductRailsByDepartmentParent(
   return out;
 }
 
+export function buildEnterpriseSareeDepartmentGroups(cats: CatalogCategoryRow[]): DepartmentBrowseGroup[] {
+  const bySlug = new Map<string, CatalogCategoryRow>();
+  for (const c of cats) {
+    if (c.slug) bySlug.set(c.slug.toLowerCase(), c);
+  }
+
+  const matchedCatIds = new Set<string>();
+  const groups: DepartmentBrowseGroup[] = [];
+
+  for (const dept of ENTERPRISE_SAREE_DEPARTMENTS) {
+    const categories: CatalogCategoryRow[] = [];
+    for (const item of dept.categories) {
+      const existing = bySlug.get(item.slug.toLowerCase());
+      if (existing) {
+        matchedCatIds.add(existing.id);
+        categories.push(existing);
+      } else {
+        categories.push({
+          id: item.id,
+          slug: item.slug,
+          label: item.label,
+          imageStorageKey: null,
+          parentId: null,
+          parentValueId: "app_sr",
+          sortOrder: item.sortOrder,
+        });
+      }
+    }
+    groups.push({
+      department: {
+        id: dept.id,
+        label: dept.label,
+        slug: dept.slug,
+        imageStorageKey: null,
+      },
+      categories,
+    });
+  }
+
+  const remaining = cats.filter(
+    (c) => !matchedCatIds.has(c.id) && c.slug !== "sarees" && (c.parentValueId === "app_sr" || !c.parentValueId)
+  );
+  if (remaining.length > 0) {
+    groups.push({
+      department: {
+        id: "more-collections",
+        label: "Specialty & Regional Curations",
+        slug: "more-collections",
+        imageStorageKey: null,
+      },
+      categories: remaining.sort((a, b) => a.sortOrder - b.sortOrder),
+    });
+  }
+
+  return groups;
+}
+
 export function resolveStorefrontDepartmentGroups(
   cats: CatalogCategoryRow[],
   bundle: CommerceLookupBundleDto,
   deptApiRows: CommerceLookupValueDto[],
   applicationTypeRows: CommerceLookupValueDto[]
 ): { groups: DepartmentBrowseGroup[]; groupedByDepartment: boolean; departmentRows: CommerceLookupValueDto[] } {
+  // Check if we have saree categories matching the enterprise saree taxonomy
+  const isSareeStorefront =
+    cats.some((c) => c.parentValueId === "app_sr") ||
+    ENTERPRISE_SAREE_DEPARTMENTS.some((d) => d.categories.some((it) => cats.some((c) => c.slug?.toLowerCase() === it.slug)));
+
+  if (isSareeStorefront) {
+    const scopedDepts = filterDepartmentsForStorefrontApplication(deptApiRows, applicationTypeRows);
+    const resolvedDeptRows = resolveDepartmentRowsForStorefront(cats, bundle, scopedDepts);
+    return {
+      groups: buildEnterpriseSareeDepartmentGroups(cats),
+      groupedByDepartment: true,
+      departmentRows: resolvedDeptRows,
+    };
+  }
+
   const scopedDepts = filterDepartmentsForStorefrontApplication(deptApiRows, applicationTypeRows);
   const resolvedDeptRows = resolveDepartmentRowsForStorefront(cats, bundle, scopedDepts);
   const deptGroups = departmentBrowseGroupsByDepartments(cats, resolvedDeptRows);

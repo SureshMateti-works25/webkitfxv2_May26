@@ -27,11 +27,23 @@ import {
 const MAX_CATEGORY_RAILS = 24;
 const RAIL_PAGE_SIZE = 12;
 
+const EDITORIAL_DEPT_FALLBACKS: Record<string, string> = {
+  kanjeevaram: "/editorial/hero-bridal-kanjeevaram.jpg",
+  banarasi: "/editorial/hero-banarasi-festive.jpg",
+  kalamkari: "/editorial/hero-pastel-organza.jpg",
+  "bridal-heritage": "/editorial/hero-bridal-kanjeevaram.jpg",
+  festive: "/editorial/hero-banarasi-festive.jpg",
+  "organza-tissue": "/editorial/hero-pastel-organza.jpg",
+  silk: "/editorial/hero-banarasi-festive.jpg",
+  handlooms: "/editorial/hero-pastel-organza.jpg",
+};
+
 function DepartmentCategoryThumb({ category }: { category: CatalogCategoryRow }) {
   const rawKey = category.imageStorageKey?.trim() ?? "";
   const [brokenKey, setBrokenKey] = useState<string | null>(null);
   const isPlaceholder = /^(?:t1\/)?(?:p_kj001|p_gr_demo_)/i.test(rawKey);
   const showImg = rawKey.length > 0 && !isPlaceholder && brokenKey !== rawKey;
+  const fallbackUrl = EDITORIAL_DEPT_FALLBACKS[category.slug.toLowerCase()];
 
   return (
     <span className="storefront-landing-dept__cat-visual" aria-hidden="true">
@@ -50,6 +62,16 @@ function DepartmentCategoryThumb({ category }: { category: CatalogCategoryRow })
             }
           }}
           onError={() => setBrokenKey(rawKey)}
+        />
+      ) : fallbackUrl ? (
+        <img
+          src={fallbackUrl}
+          alt=""
+          width={48}
+          height={48}
+          className="storefront-landing-dept__cat-img"
+          loading="lazy"
+          decoding="async"
         />
       ) : (
         <span className="storefront-landing-dept__cat-placeholder">

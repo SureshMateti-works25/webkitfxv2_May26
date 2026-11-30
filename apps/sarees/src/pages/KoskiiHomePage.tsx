@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CatalogGridProductCard } from "../components/CatalogGridProductCard.js";
 import {
@@ -12,6 +12,7 @@ import {
   type CatalogCategoryRow,
   type CatalogProductCard,
 } from "../lib/commerceApi.js";
+import { ENTERPRISE_SAREE_DEPARTMENTS } from "../config/sareeTaxonomy.js";
 
 const HERO_SLIDES: EditorialHeroSlide[] = [
   {
@@ -96,26 +97,26 @@ function CategoryShowcaseImg({
 
 const OCCASION_CARDS = [
   {
-    title: "Bridal & Muhurtham",
-    subtitle: "Rich zari silks & temple borders",
-    to: "/browse/kanjeevaram",
+    title: "Bridal Heritage",
+    subtitle: "Heirloom wedding drapes & temple gold zari",
+    to: "/browse/bridal-heritage",
     imageSrc: "/editorial/hero-bridal-kanjeevaram.jpg",
   },
   {
-    title: "Reception & Sangeet",
-    subtitle: "Banarasi shimmer & jewel tones",
-    to: "/search?q=banarasi",
+    title: "Festive Celebrations",
+    subtitle: "Banarasi brocades, Paithani & vibrant silks",
+    to: "/browse/festive",
     imageSrc: "/editorial/hero-banarasi-festive.jpg",
   },
   {
-    title: "Festive & Pooja",
-    subtitle: "Heritage silk sarees in vibrant shades",
-    to: "/browse/silk",
-    imageSrc: "/editorial/hero-bridal-kanjeevaram.jpg",
+    title: "Daily & Office Elegance",
+    subtitle: "Breathable handlooms, linens & organza",
+    to: "/browse/daily-wear",
+    imageSrc: "/editorial/hero-pastel-organza.jpg",
   },
   {
-    title: "Daytime & Gifting",
-    subtitle: "Kalamkari & lightweight artisanal weaves",
+    title: "Kalamkari & Artisanal",
+    subtitle: "Hand-painted narratives & heritage motifs",
     to: "/browse/kalamkari",
     imageSrc: "/editorial/hero-pastel-organza.jpg",
   },
@@ -123,18 +124,32 @@ const OCCASION_CARDS = [
 
 const QUICK_DISCOVERY_PILLS = [
   { label: "Explore Catalogue", to: "/explore" },
-  { label: "Banarasi", to: "/search?q=banarasi" },
+  // Weaves & Origins
   { label: "Kanjeevaram", to: "/browse/kanjeevaram" },
-  { label: "Soft Silk", to: "/browse/silk" },
+  { label: "Banarasi", to: "/browse/banarasi" },
+  { label: "Paithani", to: "/browse/paithani" },
+  { label: "Chanderi", to: "/browse/chanderi" },
+  { label: "Pochampally Ikat", to: "/browse/ikat-patola" },
+  { label: "Gadwal & Uppada", to: "/browse/gadwal-uppada" },
+  // Fabrics & Materials
+  { label: "Silk Sarees", to: "/browse/silk" },
+  { label: "Organza & Tissue", to: "/browse/organza-tissue" },
+  { label: "Georgette & Chiffon", to: "/browse/georgette-chiffon" },
+  { label: "Linen & Cotton", to: "/browse/linen-cotton" },
+  { label: "Pure Handlooms", to: "/browse/handlooms" },
+  // Crafts & Occasions
   { label: "Kalamkari", to: "/browse/kalamkari" },
-  { label: "Gold Zari", to: "/search?q=zari" },
-  { label: "Festival Offers", to: "/search?discount=25plus" },
-  { label: "New Arrivals", to: "/search?sort=published_desc" },
+  { label: "Bandhani", to: "/browse/bandhani" },
+  { label: "Zari & Embroidery", to: "/browse/zari-embroidery" },
+  { label: "Bridal Heritage", to: "/browse/bridal-heritage" },
+  { label: "Festive Celebrations", to: "/browse/festive" },
+  { label: "Daily & Office", to: "/browse/daily-wear" },
 ];
 
 export function KoskiiHomePage() {
   const [categories, setCategories] = useState<CatalogCategoryRow[]>([]);
   const [arrivals, setArrivals] = useState<CatalogProductCard[]>([]);
+  const [activeDeptTab, setActiveDeptTab] = useState<string>("weaves-origins");
 
   useEffect(() => {
     let cancelled = false;
@@ -156,7 +171,24 @@ export function KoskiiHomePage() {
     };
   }, []);
 
-  const showcaseCategories = categories.filter((c) => c.slug !== "sarees").slice(0, 6);
+  const showcaseCategories = useMemo(() => {
+    const selectedDept =
+      ENTERPRISE_SAREE_DEPARTMENTS.find((d) => d.id === activeDeptTab) ??
+      ENTERPRISE_SAREE_DEPARTMENTS[0];
+    const bySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c]));
+    return selectedDept.categories.map((item) => {
+      const match = bySlug.get(item.slug.toLowerCase());
+      return {
+        id: match?.id ?? item.id,
+        slug: item.slug,
+        label: item.label,
+        imageStorageKey: match?.imageStorageKey ?? null,
+        parentId: null,
+        parentValueId: "app_sr",
+        sortOrder: item.sortOrder,
+      };
+    });
+  }, [categories, activeDeptTab]);
 
   return (
     <div className="koskii-home">
@@ -194,6 +226,21 @@ export function KoskiiHomePage() {
           <Link to="/explore" className="koskii-section__link">
             Explore full catalogue →
           </Link>
+        </div>
+
+        <div className="koskii-dept-tabs" role="tablist" aria-label="Saree departments">
+          {ENTERPRISE_SAREE_DEPARTMENTS.map((dept) => (
+            <button
+              key={dept.id}
+              type="button"
+              role="tab"
+              aria-selected={activeDeptTab === dept.id}
+              className={`koskii-dept-tab${activeDeptTab === dept.id ? " koskii-dept-tab--active" : ""}`}
+              onClick={() => setActiveDeptTab(dept.id)}
+            >
+              {dept.label}
+            </button>
+          ))}
         </div>
 
         <div className="koskii-cat-grid">

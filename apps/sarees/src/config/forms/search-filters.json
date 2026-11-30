@@ -74,11 +74,24 @@
         "placeholderOption": "Any category",
         "searchParam": "category",
         "options": [
-          { "value": "bridal", "label": "Bridal" },
-          { "value": "party-wear", "label": "Party wear" },
-          { "value": "casual", "label": "Casual" },
-          { "value": "office", "label": "Office" },
-          { "value": "festive", "label": "Festive" }
+          { "value": "kanjeevaram", "label": "Kanjeevaram (Weaves & Origins)" },
+          { "value": "banarasi", "label": "Banarasi (Weaves & Origins)" },
+          { "value": "paithani", "label": "Paithani (Weaves & Origins)" },
+          { "value": "chanderi", "label": "Chanderi & Maheshwari (Weaves & Origins)" },
+          { "value": "ikat-patola", "label": "Pochampally Ikat & Patola (Weaves & Origins)" },
+          { "value": "gadwal-uppada", "label": "Gadwal & Uppada (Weaves & Origins)" },
+          { "value": "silk", "label": "Silk Sarees (Fabrics & Materials)" },
+          { "value": "organza-tissue", "label": "Organza & Tissue (Fabrics & Materials)" },
+          { "value": "georgette-chiffon", "label": "Georgette & Chiffon (Fabrics & Materials)" },
+          { "value": "linen-cotton", "label": "Linen & Cotton (Fabrics & Materials)" },
+          { "value": "crepe-satin", "label": "Crepe & Satin (Fabrics & Materials)" },
+          { "value": "handlooms", "label": "Pure Handlooms (Fabrics & Materials)" },
+          { "value": "kalamkari", "label": "Kalamkari (Crafts & Occasions)" },
+          { "value": "bandhani", "label": "Bandhani & Leheriya (Crafts & Occasions)" },
+          { "value": "zari-embroidery", "label": "Zari & Embroidery (Crafts & Occasions)" },
+          { "value": "bridal-heritage", "label": "Bridal Heritage (Crafts & Occasions)" },
+          { "value": "festive", "label": "Festive Celebrations (Crafts & Occasions)" },
+          { "value": "daily-wear", "label": "Daily & Office Elegance (Crafts & Occasions)" }
         ]
       },
       "default": ""
