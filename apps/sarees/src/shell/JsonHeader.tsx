@@ -362,7 +362,8 @@ export function JsonHeader({
                     className="shell-subnav__dropdown-view-all"
                     onClick={() => setOpenDeptId(null)}
                   >
-                    <span>Browse all in {activeDept.label}</span>
+                    <span className="shell-subnav__view-all-desktop">Browse all in {activeDept.label}</span>
+                    <span className="shell-subnav__view-all-mobile">View all</span>
                     <span aria-hidden="true">→</span>
                   </NavLink>
                 </div>
