@@ -43,7 +43,7 @@ export function JsonHeader({
 }: JsonHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const isPdp = location.pathname.startsWith("/p/");
+  const isPdp = location.pathname.startsWith("/p/") || location.pathname.includes("/storefront");
   const { totalQuantity: cartQty } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);

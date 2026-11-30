@@ -8,7 +8,7 @@ import { ShellBodyWithPromo } from "./ShellBodyWithPromo.js";
 
 export function AppChrome() {
   const location = useLocation();
-  const isPdp = location.pathname.startsWith("/p/");
+  const isPdp = location.pathname.startsWith("/p/") || location.pathname.includes("/storefront");
 
   return (
     <div className="shell-root">

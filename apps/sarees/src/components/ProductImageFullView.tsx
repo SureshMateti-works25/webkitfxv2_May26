@@ -14,10 +14,17 @@ export type ProductImageFullViewWhatsapp = {
   skuLine: string;
 };
 
+export type ProductImageFullViewSlide = {
+  storageKey: string;
+  skuId?: string | null;
+  skuCode?: string | null;
+  role?: string | null;
+};
+
 export type ProductImageFullViewProps = {
   open: boolean;
   onClose: () => void;
-  slides: readonly { storageKey: string }[];
+  slides: readonly ProductImageFullViewSlide[];
   startIndex: number;
   title: string;
   minPriceMinor: number | null;
@@ -28,6 +35,7 @@ export type ProductImageFullViewProps = {
   offerCardText: string | null;
   vendorCode: string | null;
   skuCodes: readonly string[];
+  activeSkuCode?: string | null;
   /** Floating WhatsApp on the image stage (same shell template as PDP gallery). */
   whatsapp?: ProductImageFullViewWhatsapp | null;
 };
@@ -49,11 +57,16 @@ export function ProductImageFullView({
   offerCardText,
   vendorCode,
   skuCodes,
+  activeSkuCode,
   whatsapp,
 }: ProductImageFullViewProps) {
   const [active, setActive] = useState(0);
   const [broken, setBroken] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [codesExpanded, setCodesExpanded] = useState(false);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
 
   const go = useCallback(
     (delta: number) => {
@@ -66,12 +79,43 @@ export function ProductImageFullView({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setIsPlaying(false);
+      return;
+    }
     const max = Math.max(0, slides.length - 1);
     const s = Math.min(Math.max(0, startIndex), max);
     setActive(s);
     setBroken(false);
   }, [open, startIndex, slides]);
+
+  // Timely runner auto-play effect
+  useEffect(() => {
+    if (!open || !isPlaying || slides.length <= 1) return;
+    const interval = setInterval(() => {
+      go(1);
+    }, 3500);
+    return () => clearInterval(interval);
+  }, [open, isPlaying, slides.length, go]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    touchStartY.current = e.touches[0]?.clientY ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX.current == null || touchStartY.current == null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const endY = e.changedTouches[0]?.clientY ?? touchStartY.current;
+    const dx = endX - touchStartX.current;
+    const dy = endY - touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (Math.abs(dx) > 35 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) go(1);
+      else go(-1);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +123,10 @@ export function ProductImageFullView({
       if (e.key === "Escape") onClose();
       if (e.key === "ArrowLeft") go(-1);
       if (e.key === "ArrowRight") go(1);
+      if (e.key === " " || e.key === "p") {
+        e.preventDefault();
+        setIsPlaying((p) => !p);
+      }
     };
     window.addEventListener("keydown", onKey);
     const prevOverflow = document.body.style.overflow;
@@ -102,6 +150,7 @@ export function ProductImageFullView({
   const src = mediaAssetUrl(cur.storageKey.trim());
   const offerOn = Boolean(offerType && offerType.toLowerCase() !== "none");
   const caption = offerCardText?.trim() ?? "";
+  const curSlideSku = cur.skuCode?.trim() || activeSkuCode?.trim() || (skuCodes.length > 0 ? skuCodes[0]?.trim() : "");
 
   const ui = (
     <div className="product-image-fullview" role="dialog" aria-modal="true" aria-labelledby="product-image-fullview-title">
@@ -135,7 +184,11 @@ export function ProductImageFullView({
           ›
         </button>
       ) : null}
-      <div className="product-image-fullview__stage">
+      <div
+        className="product-image-fullview__stage"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         {!broken ? (
           <img
             key={String(active) + src}
@@ -152,20 +205,31 @@ export function ProductImageFullView({
         ) : (
           <p className="product-image-fullview__img-fallback">Image unavailable</p>
         )}
-        {vendorCode?.trim() || skuCodes.length > 0 ? (
+        {vendorCode?.trim() || curSlideSku ? (
           <div className="product-image-fullview__codes" aria-label="Vendor and SKU">
-            {vendorCode?.trim() ? (
-              <span className="product-image-fullview__code" title={vendorCode.trim()}>
-                {vendorCode.trim().length > 22 ? `${vendorCode.trim().slice(0, 20)}…` : vendorCode.trim()}
-              </span>
-            ) : null}
-            {skuCodes.length > 0 ? (
-              <span className="product-image-fullview__code" title={skuCodes.join(" · ")}>
-                SKU:{" "}
-                {skuCodes.join(" · ").length > 28
-                  ? `${skuCodes.join(" · ").slice(0, 26)}…`
-                  : skuCodes.join(" · ")}
-              </span>
+            <button
+              type="button"
+              className="product-image-fullview__codes-toggle"
+              onClick={() => setCodesExpanded((c) => !c)}
+              aria-label={codesExpanded ? "Collapse codes" : "Expand codes"}
+              title={codesExpanded ? "Collapse codes" : "Expand codes"}
+            >
+              <span>ℹ {codesExpanded ? "Hide codes" : (curSlideSku ? `SKU: ${curSlideSku}` : "Codes")}</span>
+              <span className="product-image-fullview__codes-arrow">{codesExpanded ? "▲" : "▼"}</span>
+            </button>
+            {codesExpanded ? (
+              <div className="product-image-fullview__codes-expanded">
+                {vendorCode?.trim() ? (
+                  <span className="product-image-fullview__code" title={vendorCode.trim()}>
+                    Vendor: {vendorCode.trim()}
+                  </span>
+                ) : null}
+                {curSlideSku ? (
+                  <span className="product-image-fullview__code" title={curSlideSku}>
+                    SKU: {curSlideSku}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -185,9 +249,22 @@ export function ProductImageFullView({
         ) : null}
       </div>
       <footer className="product-image-fullview__dock">
-        <h2 id="product-image-fullview-title" className="product-image-fullview__title">
-          {title}
-        </h2>
+        <div className="product-image-fullview__dock-top">
+          <h2 id="product-image-fullview-title" className="product-image-fullview__title">
+            {title}
+          </h2>
+          {slides.length > 1 ? (
+            <button
+              type="button"
+              className={`product-image-fullview__play-btn ${isPlaying ? "is-playing" : ""}`}
+              onClick={() => setIsPlaying((p) => !p)}
+              title={isPlaying ? "Pause auto runner" : "Play auto runner in timely fashion"}
+              aria-label={isPlaying ? "Pause auto runner" : "Play auto runner in timely fashion"}
+            >
+              {isPlaying ? "⏸ Pause" : "▶ Auto Play"}
+            </button>
+          ) : null}
+        </div>
         <ProductCardPrices
           variant="detail"
           className="product-image-fullview__prices"
@@ -199,16 +276,27 @@ export function ProductImageFullView({
           offerCardText={offerCardText}
         />
         {offerOn && caption ? <p className="product-image-fullview__caption">{caption}</p> : null}
-        <dl className="product-image-fullview__meta">
-          <div className="product-image-fullview__meta-row">
-            <dt>Vendor code</dt>
-            <dd>{vendorCode?.trim() || "—"}</dd>
+        <details className="pdp-codes-accordion pdp-codes-accordion--fullview">
+          <summary className="pdp-codes-accordion__summary">
+            <span className="pdp-codes-accordion__badge">Product & SKU Codes</span>
+            <span className="pdp-codes-accordion__val">{curSlideSku || vendorCode || "Details"}</span>
+            <span className="pdp-codes-accordion__arrow" aria-hidden="true">▾</span>
+          </summary>
+          <div className="pdp-codes-accordion__body">
+            {vendorCode?.trim() ? (
+              <div className="pdp-page__meta-row">
+                <dt>Vendor code</dt>
+                <dd>{vendorCode.trim()}</dd>
+              </div>
+            ) : null}
+            {curSlideSku ? (
+              <div className="pdp-page__meta-row">
+                <dt>SKU</dt>
+                <dd>{curSlideSku}</dd>
+              </div>
+            ) : null}
           </div>
-          <div className="product-image-fullview__meta-row">
-            <dt>SKU</dt>
-            <dd>{skuCodes.length > 0 ? skuCodes.join(" · ") : "—"}</dd>
-          </div>
-        </dl>
+        </details>
         {slides.length > 1 ? (
           <p className="product-image-fullview__counter" aria-live="polite">
             {active + 1} / {slides.length}

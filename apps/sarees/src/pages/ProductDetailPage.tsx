@@ -97,9 +97,26 @@ export function ProductDetailPage() {
   const defaultFullViewSlides = useMemo(() => {
     if (!product) return [];
     if (product.gallery.length > 0)
-      return product.gallery.map((g) => ({ storageKey: g.storageKey })).filter((s) => s.storageKey.length > 0);
+      return product.gallery
+        .filter((g) => g.storageKey?.trim())
+        .map((g) => {
+          const facet = product.skuGalleryFacets.find((f) => f.skuId === g.skuId);
+          return {
+            storageKey: g.storageKey.trim(),
+            skuId: g.skuId ?? null,
+            skuCode: facet?.skuCode ?? null,
+            role: g.role,
+          };
+        });
     if (product.heroStorageKey?.trim())
-      return [{ storageKey: product.heroStorageKey.trim() }];
+      return [
+        {
+          storageKey: product.heroStorageKey.trim(),
+          skuId: null,
+          skuCode: product.skuCodes[0] ?? null,
+          role: "hero",
+        },
+      ];
     return [];
   }, [product]);
 
@@ -343,26 +360,37 @@ export function ProductDetailPage() {
           ) : null}
           {screen.sections.includes("meta") ? (
             <>
-              <dl className="pdp-page__meta-block" id="pdp-about">
-                {product.vendorCode?.trim() ? (
-                  <div className="pdp-page__meta-row">
-                    <dt>Vendor code</dt>
-                    <dd>{product.vendorCode.trim()}</dd>
+              <div className="pdp-page__meta-section" id="pdp-about">
+                <details className="pdp-codes-accordion">
+                  <summary className="pdp-codes-accordion__summary">
+                    <span className="pdp-codes-accordion__badge">Product & SKU Codes</span>
+                    <span className="pdp-codes-accordion__val">{activeSkuCode || product.vendorCode || "Details"}</span>
+                    <span className="pdp-codes-accordion__arrow" aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="pdp-codes-accordion__body">
+                    {product.vendorCode?.trim() ? (
+                      <div className="pdp-page__meta-row">
+                        <dt>Vendor code</dt>
+                        <dd>{product.vendorCode.trim()}</dd>
+                      </div>
+                    ) : null}
+                    {activeSkuCode ? (
+                      <div className="pdp-page__meta-row">
+                        <dt>SKU</dt>
+                        <dd>{activeSkuCode}</dd>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
-                {activeSkuCode ? (
-                  <div className="pdp-page__meta-row">
-                    <dt>SKU</dt>
-                    <dd>{activeSkuCode}</dd>
-                  </div>
-                ) : null}
+                </details>
                 {categoryLabel ? (
-                  <div className="pdp-page__meta-row">
-                    <dt>Category</dt>
-                    <dd>{categoryLabel}</dd>
-                  </div>
+                  <dl className="pdp-page__meta-block">
+                    <div className="pdp-page__meta-row">
+                      <dt>Category</dt>
+                      <dd>{categoryLabel}</dd>
+                    </div>
+                  </dl>
                 ) : null}
-              </dl>
+              </div>
               <ProductDescriptionAndSpecs product={product} />
               <p className="pdp-page__slug">Slug: {product.slug}</p>
               <p className="pdp-page__note">{screen.copy.trustNote}</p>
@@ -390,6 +418,7 @@ export function ProductDetailPage() {
         offerCardText={product.offerCardText}
         vendorCode={product.vendorCode}
         skuCodes={product.skuCodes}
+        activeSkuCode={activeSkuCode}
         whatsapp={whatsappProps}
       />
     </article>

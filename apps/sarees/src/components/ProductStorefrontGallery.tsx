@@ -21,12 +21,19 @@ export type ProductStorefrontWhatsappProps = {
   skuLine: string;
 } | null;
 
+export type ProductStorefrontGallerySlide = {
+  storageKey: string;
+  skuId?: string | null;
+  skuCode?: string | null;
+  role?: string | null;
+};
+
 export type ProductStorefrontGalleryProps = {
   product: CatalogProductDetail;
   imageIndicators: ProductImageIndicator[] | null | undefined;
   title: string;
-  /** Optional second arg: lightbox uses only these slides (e.g. current SKU angles). */
-  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly { storageKey: string }[]) => void;
+  /** Optional second arg: lightbox uses only these slides (e.g. current SKU angles or all slides). */
+  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly ProductStorefrontGallerySlide[]) => void;
   /** Fired when the visible colour / SKU context changes (matrix, legacy slide `skuId`, or single-SKU hint). */
   onSkuSelectionChange?: (detail: StorefrontGallerySkuDetail) => void;
   /** Shell-driven WhatsApp deep link; FAB sits on the main image frame when enabled. */
@@ -252,13 +259,17 @@ function SkuMatrixProductGallery({
   facets: SkuGalleryFacet[];
   imageIndicators: ProductImageIndicator[] | null | undefined;
   title: string;
-  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly { storageKey: string }[]) => void;
+  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly ProductStorefrontGallerySlide[]) => void;
   onSkuSelectionChange?: (detail: StorefrontGallerySkuDetail) => void;
   whatsapp?: ProductStorefrontWhatsappProps;
 }) {
   const facetKey = facets.map((f) => f.skuId).join("|");
   const [selectedSkuId, setSelectedSkuId] = useState(facets[0]?.skuId ?? "");
   const [angleIdx, setAngleIdx] = useState(0);
+  const [viewMode, setViewMode] = useState<"standard" | "accordion">("standard");
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [codesExpanded, setCodesExpanded] = useState(false);
 
   useEffect(() => {
     const first = facets[0]?.skuId ?? "";
@@ -306,10 +317,46 @@ function SkuMatrixProductGallery({
   const selectedFacetIndex = facets.findIndex((f) => f.skuId === selectedSkuId);
   const bottomActive = selectedFacetIndex >= 0 ? selectedFacetIndex : 0;
 
-  const lightboxSlides = useMemo(
-    () => anglesForSku.map((g) => ({ storageKey: g.storageKey.trim() })).filter((s) => s.storageKey.length > 0),
-    [anglesForSku]
-  );
+  // Complete list of all images across all colors/angles for fullscreen lightbox
+  const allGallerySlides: ProductStorefrontGallerySlide[] = useMemo(() => {
+    const g = product.gallery.filter((x) => x.storageKey?.trim());
+    if (g.length > 0) {
+      return g.map((item) => {
+        const facet = facets.find((f) => f.skuId === item.skuId);
+        return {
+          storageKey: item.storageKey.trim(),
+          skuId: item.skuId ?? null,
+          skuCode: facet?.skuCode ?? null,
+          role: item.role,
+        };
+      });
+    }
+    return colorRailItems.map((item) => {
+      const facet = facets.find((f) => f.skuId === item.skuId);
+      return {
+        storageKey: item.storageKey.trim(),
+        skuId: item.skuId ?? null,
+        skuCode: facet?.skuCode ?? null,
+        role: item.role,
+      };
+    });
+  }, [facets, colorRailItems, product.gallery]);
+
+  // Slices for interactive Image Accordion Mode
+  const accordionSlices = useMemo(() => {
+    return facets.map((f, i) => {
+      const item = colorRailItems[i];
+      const rawCode = (f.skuCode ?? "").trim();
+      const match = rawCode.match(/SKU-[^-]+-([^-]+)-\d+/i);
+      const label = match ? match[1] : (rawCode || `Shade ${i + 1}`);
+      return {
+        id: f.skuId,
+        skuCode: rawCode,
+        storageKey: item?.storageKey || f.swatchStorageKey || "",
+        label,
+      };
+    }).filter((s) => s.storageKey.length > 0);
+  }, [facets, colorRailItems]);
 
   const goMain = useCallback(
     (delta: number) => {
@@ -363,6 +410,27 @@ function SkuMatrixProductGallery({
     [angleIdx, anglesForSku.length, facets.length, goColor]
   );
 
+  // Timely auto runner effect (smooth progression every 3.5s)
+  useEffect(() => {
+    if (!isPlaying) {
+      setProgress(0);
+      return;
+    }
+    const intervalMs = 3500;
+    const tickMs = 50;
+    let elapsed = 0;
+    const interval = setInterval(() => {
+      elapsed += tickMs;
+      setProgress(Math.min(100, (elapsed / intervalMs) * 100));
+      if (elapsed >= intervalMs) {
+        elapsed = 0;
+        setProgress(0);
+        stepImage(1);
+      }
+    }, tickMs);
+    return () => clearInterval(interval);
+  }, [isPlaying, stepImage]);
+
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
@@ -397,7 +465,13 @@ function SkuMatrixProductGallery({
     });
   }, [onSkuSelectionChange, selectedSkuCode, selectedSkuId]);
 
-  if (!mainSlide?.storageKey) {
+  const openFullViewCurrent = useCallback(() => {
+    const curStorageKey = mainSlide?.storageKey?.trim();
+    const idx = allGallerySlides.findIndex((s) => s.storageKey === curStorageKey);
+    onRequestFullView(idx >= 0 ? idx : 0, allGallerySlides);
+  }, [allGallerySlides, mainSlide?.storageKey, onRequestFullView]);
+
+  if (!mainSlide?.storageKey && accordionSlices.length === 0) {
     return (
       <div className="product-storefront-gallery product-storefront-gallery--empty">
         <div className="product-storefront-gallery__frame" />
@@ -413,172 +487,280 @@ function SkuMatrixProductGallery({
 
   return (
     <div className="product-storefront-gallery">
-      {showTopRail ? (
-        <ThumbnailRail
-          variant="angle"
-          items={anglesForSku}
-          activeIndex={safeAngleIdx}
-          onSelect={(i) => setAngleIdx(i)}
-          onStep={anglesForSku.length > 1 ? goMain : undefined}
-          prevAriaLabel="Previous angle"
-          nextAriaLabel="Next angle"
-          getItemAriaLabel={(i) => {
-            const r = anglesForSku[i]?.role?.trim();
-            return r ? `View ${r} (${i + 1} of ${anglesForSku.length})` : `View ${i + 1} of ${anglesForSku.length}`;
-          }}
-        />
-      ) : null}
-
-      <div
-        className="product-storefront-gallery__frame"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+      {/* Gallery Mode Switcher & Timely Auto-Runner Toolbar */}
+      <div className="product-storefront-gallery__toolbar" role="toolbar" aria-label="Gallery tools">
+        <div className="product-storefront-gallery__mode-switch" role="group" aria-label="View mode">
+          <button
+            type="button"
+            className={`product-storefront-gallery__mode-btn ${viewMode === "standard" ? "is-active" : ""}`}
+            onClick={() => setViewMode("standard")}
+            title="Standard Gallery View"
+            aria-pressed={viewMode === "standard"}
+          >
+            ☲ Standard
+          </button>
+          {accordionSlices.length > 1 ? (
+            <button
+              type="button"
+              className={`product-storefront-gallery__mode-btn ${viewMode === "accordion" ? "is-active" : ""}`}
+              onClick={() => setViewMode("accordion")}
+              title="Interactive Image Accordion View"
+              aria-pressed={viewMode === "accordion"}
+            >
+              ☱ Accordion
+            </button>
+          ) : null}
+        </div>
         <button
           type="button"
-          className="product-storefront-gallery__expand"
-          aria-label="View product photos full screen"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestFullView(
-              lightboxSlides.length > 0 ? safeAngleIdx : 0,
-              lightboxSlides.length > 0 ? lightboxSlides : undefined
-            );
-          }}
+          className={`product-storefront-gallery__runner-btn ${isPlaying ? "is-running" : ""}`}
+          onClick={() => setIsPlaying((p) => !p)}
+          title={isPlaying ? "Pause timely slide runner" : "Run slides in timely fashion (3.5s)"}
+          aria-label={isPlaying ? "Pause timely slide runner" : "Run slides in timely fashion (3.5s)"}
         >
-          Full screen
+          {isPlaying ? "⏸ Pause" : "▶ Auto Play"}
         </button>
-        {canNavigate ? (
-          <button
-            type="button"
-            className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
-            onClick={(e) => {
-              e.stopPropagation();
-              stepImage(-1);
-            }}
-            aria-label="Previous image"
-            title="Previous image (Left arrow)"
-          >
-            ‹
-          </button>
-        ) : null}
-        {canNavigate ? (
-          <button
-            type="button"
-            className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
-            onClick={(e) => {
-              e.stopPropagation();
-              stepImage(1);
-            }}
-            aria-label="Next image"
-            title="Next image (Right arrow)"
-          >
-            ›
-          </button>
-        ) : null}
-        <MainFrameColorNav
-          currentIndex={bottomActive}
-          total={facets.length}
-          onStepColor={goColor}
-        />
-        <div
-          className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
-          onClick={() =>
-            onRequestFullView(
-              lightboxSlides.length > 0 ? safeAngleIdx : 0,
-              lightboxSlides.length > 0 ? lightboxSlides : undefined
-            )
-          }
-          onKeyDown={(e) => {
-            if (e.key === "ArrowLeft" && canNavigate) {
-              e.preventDefault();
-              stepImage(-1);
-              return;
-            }
-            if (e.key === "ArrowRight" && canNavigate) {
-              e.preventDefault();
-              stepImage(1);
-              return;
-            }
-            if (e.key === "ArrowUp" && facets.length > 1) {
-              e.preventDefault();
-              goColor(-1);
-              return;
-            }
-            if (e.key === "ArrowDown" && facets.length > 1) {
-              e.preventDefault();
-              goColor(1);
-              return;
-            }
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onRequestFullView(
-                lightboxSlides.length > 0 ? safeAngleIdx : 0,
-                lightboxSlides.length > 0 ? lightboxSlides : undefined
-              );
-            }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Open full screen gallery"
-        >
-          <CatalogThumbnail
-            key={mainSlide.storageKey + String(safeAngleIdx) + selectedSkuId}
-            storageKey={mainSlide.storageKey}
-            alt={title}
-            mediaClassName="product-storefront-gallery__media"
-            priority="high"
-          />
-        </div>
-        <ProductImageOverlays indicators={imageIndicators} variant="detail" />
-        {whatsapp && whatsapp.enabled && whatsapp.phoneDigits.replace(/\D/g, "").length > 0 ? (
-          <WhatsAppFab
-            className="product-storefront-gallery__whatsapp"
-            phoneDigits={whatsapp.phoneDigits}
-            messageTemplate={whatsapp.messageTemplate}
-            vars={{
-              title: whatsapp.productTitle,
-              url: whatsapp.productUrl,
-              vendor: whatsapp.vendorCode?.trim() ?? "",
-              sku: whatsapp.skuLine,
-            }}
-          />
-        ) : null}
-        {vendorLine || skuText ? (
-          <div className="product-storefront-gallery__codes" aria-label="Product codes">
-            {vendorLine ? (
-              <span className="product-storefront-gallery__code" title={vendorLine}>
-                {vendorLine.length > 22 ? `${vendorLine.slice(0, 20)}…` : vendorLine}
-              </span>
-            ) : null}
-            {skuText ? (
-              <span className="product-storefront-gallery__code" title={skuText}>
-                SKU: {skuText.length > 28 ? `${skuText.slice(0, 26)}…` : skuText}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
       </div>
 
-      {facets.length > 0 ? (
-        <ThumbnailRail
-          label="Colours"
-          variant="color"
-          items={colorRailItems}
-          activeIndex={bottomActive}
-          onSelect={(j) => {
-            const f = facets[j];
-            if (f) setSelectedSkuId(f.skuId);
-          }}
-          onStep={goColor}
-          prevAriaLabel="Previous colour"
-          nextAriaLabel="Next colour"
-          getItemAriaLabel={(i) => {
-            const code = facets[i]?.skuCode ?? "";
-            return code ? `Show photos for ${code}` : `Colour option ${i + 1}`;
-          }}
-        />
-      ) : null}
+      {viewMode === "accordion" && accordionSlices.length > 1 ? (
+        /* Interactive Image Accordion View */
+        <div className="product-storefront-accordion-wrap">
+          <div className="product-storefront-accordion" role="region" aria-label="Saree colour accordion">
+            {accordionSlices.map((slice, idx) => {
+              const isActive = idx === bottomActive;
+              return (
+                <div
+                  key={slice.id + idx}
+                  className={`product-storefront-accordion__slice ${isActive ? "is-active" : ""}`}
+                  onClick={() => {
+                    const f = facets[idx];
+                    if (f) setSelectedSkuId(f.skuId);
+                  }}
+                  onMouseEnter={() => {
+                    if (!isPlaying) {
+                      const f = facets[idx];
+                      if (f) setSelectedSkuId(f.skuId);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${slice.label} saree shade`}
+                >
+                  <CatalogThumbnail
+                    storageKey={slice.storageKey}
+                    alt={slice.label}
+                    mediaClassName="product-storefront-accordion__media"
+                  />
+                  <div className="product-storefront-accordion__overlay">
+                    <div className="product-storefront-accordion__tag">
+                      <span className="product-storefront-accordion__dot" />
+                      <span className="product-storefront-accordion__label">{slice.label}</span>
+                    </div>
+                    {isActive ? (
+                      <button
+                        type="button"
+                        className="product-storefront-accordion__fullview-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRequestFullView(idx, allGallerySlides);
+                        }}
+                        aria-label="View full screen"
+                      >
+                        Full screen
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {isPlaying ? (
+            <div className="product-storefront-gallery__progress" aria-hidden="true">
+              <div className="product-storefront-gallery__progress-bar" style={{ width: `${progress}%` }} />
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        /* Standard Gallery View */
+        <>
+          {showTopRail ? (
+            <ThumbnailRail
+              variant="angle"
+              items={anglesForSku}
+              activeIndex={safeAngleIdx}
+              onSelect={(i) => setAngleIdx(i)}
+              onStep={anglesForSku.length > 1 ? goMain : undefined}
+              prevAriaLabel="Previous angle"
+              nextAriaLabel="Next angle"
+              getItemAriaLabel={(i) => {
+                const r = anglesForSku[i]?.role?.trim();
+                return r ? `View ${r} (${i + 1} of ${anglesForSku.length})` : `View ${i + 1} of ${anglesForSku.length}`;
+              }}
+            />
+          ) : null}
+
+          <div
+            className="product-storefront-gallery__frame"
+            onTouchStart={handleTouchStart}
+            onTouchEnd={handleTouchEnd}
+          >
+            <button
+              type="button"
+              className="product-storefront-gallery__expand"
+              aria-label="View product photos full screen"
+              onClick={(e) => {
+                e.stopPropagation();
+                openFullViewCurrent();
+              }}
+            >
+              Full screen
+            </button>
+            {canNavigate ? (
+              <button
+                type="button"
+                className="product-storefront-gallery__nav product-storefront-gallery__nav--prev"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stepImage(-1);
+                }}
+                aria-label="Previous image"
+                title="Previous image (Left arrow)"
+              >
+                ‹
+              </button>
+            ) : null}
+            {canNavigate ? (
+              <button
+                type="button"
+                className="product-storefront-gallery__nav product-storefront-gallery__nav--next"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stepImage(1);
+                }}
+                aria-label="Next image"
+                title="Next image (Right arrow)"
+              >
+                ›
+              </button>
+            ) : null}
+            <MainFrameColorNav
+              currentIndex={bottomActive}
+              total={facets.length}
+              onStepColor={goColor}
+            />
+            <div
+              className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
+              onClick={openFullViewCurrent}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" && canNavigate) {
+                  e.preventDefault();
+                  stepImage(-1);
+                  return;
+                }
+                if (e.key === "ArrowRight" && canNavigate) {
+                  e.preventDefault();
+                  stepImage(1);
+                  return;
+                }
+                if (e.key === "ArrowUp" && facets.length > 1) {
+                  e.preventDefault();
+                  goColor(-1);
+                  return;
+                }
+                if (e.key === "ArrowDown" && facets.length > 1) {
+                  e.preventDefault();
+                  goColor(1);
+                  return;
+                }
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  openFullViewCurrent();
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label="Open full screen gallery"
+            >
+              <CatalogThumbnail
+                key={(mainSlide?.storageKey ?? "") + String(safeAngleIdx) + selectedSkuId}
+                storageKey={mainSlide?.storageKey ?? ""}
+                alt={title}
+                mediaClassName="product-storefront-gallery__media"
+                priority="high"
+              />
+            </div>
+            <ProductImageOverlays indicators={imageIndicators} variant="detail" />
+            {whatsapp && whatsapp.enabled && whatsapp.phoneDigits.replace(/\D/g, "").length > 0 ? (
+              <WhatsAppFab
+                className="product-storefront-gallery__whatsapp"
+                phoneDigits={whatsapp.phoneDigits}
+                messageTemplate={whatsapp.messageTemplate}
+                vars={{
+                  title: whatsapp.productTitle,
+                  url: whatsapp.productUrl,
+                  vendor: whatsapp.vendorCode?.trim() ?? "",
+                  sku: whatsapp.skuLine,
+                }}
+              />
+            ) : null}
+            {vendorLine || skuText ? (
+              <div className="product-storefront-gallery__codes" aria-label="Product codes">
+                <button
+                  type="button"
+                  className="product-storefront-gallery__codes-toggle"
+                  onClick={() => setCodesExpanded((c) => !c)}
+                  aria-label={codesExpanded ? "Collapse codes" : "Expand codes"}
+                  title={codesExpanded ? "Collapse codes" : "Expand codes"}
+                >
+                  <span className="product-storefront-gallery__codes-tag">
+                    ℹ {codesExpanded ? "Codes" : (skuText ? `SKU: ${skuText}` : "Codes")}
+                  </span>
+                  <span className="product-storefront-gallery__codes-arrow">{codesExpanded ? "▲" : "▼"}</span>
+                </button>
+                {codesExpanded ? (
+                  <div className="product-storefront-gallery__codes-tray">
+                    {vendorLine ? (
+                      <span className="product-storefront-gallery__code" title={vendorLine}>
+                        Vendor: {vendorLine.length > 22 ? `${vendorLine.slice(0, 20)}…` : vendorLine}
+                      </span>
+                    ) : null}
+                    {skuText ? (
+                      <span className="product-storefront-gallery__code" title={skuText}>
+                        SKU: {skuText.length > 28 ? `${skuText.slice(0, 26)}…` : skuText}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {isPlaying ? (
+              <div className="product-storefront-gallery__progress" aria-hidden="true">
+                <div className="product-storefront-gallery__progress-bar" style={{ width: `${progress}%` }} />
+              </div>
+            ) : null}
+          </div>
+
+          {facets.length > 0 ? (
+            <ThumbnailRail
+              label="Colours"
+              variant="color"
+              items={colorRailItems}
+              activeIndex={bottomActive}
+              onSelect={(j) => {
+                const f = facets[j];
+                if (f) setSelectedSkuId(f.skuId);
+              }}
+              onStep={goColor}
+              prevAriaLabel="Previous colour"
+              nextAriaLabel="Next colour"
+              getItemAriaLabel={(i) => {
+                const code = facets[i]?.skuCode ?? "";
+                return code ? `Show photos for ${code}` : `Colour option ${i + 1}`;
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
@@ -594,7 +776,7 @@ function LegacyProductStorefrontGallery({
   product: CatalogProductDetail;
   imageIndicators: ProductImageIndicator[] | null | undefined;
   title: string;
-  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly { storageKey: string }[]) => void;
+  onRequestFullView: (startIndex: number, slidesForLightbox?: readonly ProductStorefrontGallerySlide[]) => void;
   onSkuSelectionChange?: (detail: StorefrontGallerySkuDetail) => void;
   whatsapp?: ProductStorefrontWhatsappProps;
 }) {
@@ -602,6 +784,7 @@ function LegacyProductStorefrontGallery({
   const unified = useMemo(() => [...angles, ...colors], [angles, colors]);
 
   const [mainIdx, setMainIdx] = useState(0);
+  const [codesExpanded, setCodesExpanded] = useState(false);
   useEffect(() => {
     setMainIdx(0);
   }, [product.id]);
@@ -829,15 +1012,31 @@ function LegacyProductStorefrontGallery({
         ) : null}
         {vendorLine || skuLine ? (
           <div className="product-storefront-gallery__codes" aria-label="Product codes">
-            {vendorLine ? (
-              <span className="product-storefront-gallery__code" title={vendorLine}>
-                {vendorLine.length > 22 ? `${vendorLine.slice(0, 20)}…` : vendorLine}
+            <button
+              type="button"
+              className="product-storefront-gallery__codes-toggle"
+              onClick={() => setCodesExpanded((c) => !c)}
+              aria-label={codesExpanded ? "Collapse codes" : "Expand codes"}
+              title={codesExpanded ? "Collapse codes" : "Expand codes"}
+            >
+              <span className="product-storefront-gallery__codes-tag">
+                ℹ {codesExpanded ? "Codes" : (skuLine ? `SKU: ${skuLine}` : "Codes")}
               </span>
-            ) : null}
-            {skuLine ? (
-              <span className="product-storefront-gallery__code" title={skuLine}>
-                {skuLine}
-              </span>
+              <span className="product-storefront-gallery__codes-arrow">{codesExpanded ? "▲" : "▼"}</span>
+            </button>
+            {codesExpanded ? (
+              <div className="product-storefront-gallery__codes-tray">
+                {vendorLine ? (
+                  <span className="product-storefront-gallery__code" title={vendorLine}>
+                    Vendor: {vendorLine.length > 22 ? `${vendorLine.slice(0, 20)}…` : vendorLine}
+                  </span>
+                ) : null}
+                {skuLine ? (
+                  <span className="product-storefront-gallery__code" title={skuLine}>
+                    SKU: {skuLine.length > 28 ? `${skuLine.slice(0, 26)}…` : skuLine}
+                  </span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}
