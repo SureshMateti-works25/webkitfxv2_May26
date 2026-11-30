@@ -291,7 +291,12 @@ export function JsonHeader({
                     aria-haspopup="true"
                     onClick={(e) => {
                       e.stopPropagation();
-                      setOpenDeptId((cur) => (cur === dept.id ? null : dept.id));
+                      const isTouch = typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches;
+                      if (isTouch) {
+                        setOpenDeptId((cur) => (cur === dept.id ? null : dept.id));
+                      } else {
+                        setOpenDeptId(dept.id);
+                      }
                     }}
                   >
                     <span>{dept.label}</span>
