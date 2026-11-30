@@ -322,6 +322,40 @@ export function LookupAdminPage() {
         return;
       }
       setFormError(null);
+
+      // Detect any dependencies (subcategories linked via merchandisingParentId or parentValueId)
+      const dependentEntries = entries.filter(
+        (x) => x.id !== entry.id && (x.merchandisingParentId === entry.id || x.parentValueId === entry.id)
+      );
+
+      if (dependentEntries.length > 0) {
+        const depNames = dependentEntries.map((d) => `"${d.label}"`).join(", ");
+        const confirmed = window.confirm(
+          `Category "${entry.label}" has ${dependentEntries.length} dependent subcategory (${depNames}).\n\n` +
+          `Would you like to unlink all dependencies and delete "${entry.label}" at once?`
+        );
+        if (!confirmed) return;
+
+        // Automatically unlink all dependencies before deletion
+        for (const dep of dependentEntries) {
+          try {
+            await updateCommerceLookupValue(token, dep.id, {
+              code: dep.code,
+              label: dep.label,
+              sortOrder: dep.sortOrder,
+              parentValueId: dep.parentValueId,
+              imageStorageKey: dep.imageStorageKey,
+              merchandisingParentId: null,
+            });
+          } catch {
+            /* proceed with cascade */
+          }
+        }
+      } else {
+        const confirmed = window.confirm(`Are you sure you want to delete "${entry.label}"?`);
+        if (!confirmed) return;
+      }
+
       try {
         await deleteCommerceLookupValue(token, entry.id);
         bumpList();
@@ -329,7 +363,7 @@ export function LookupAdminPage() {
         setFormError(formatCommerceApiError(e));
       }
     },
-    [token, bumpList]
+    [token, bumpList, entries]
   );
 
   const onSaveEntry = useCallback(
@@ -341,6 +375,7 @@ export function LookupAdminPage() {
         sortOrder: number;
         parentValueId: string | null;
         imageStorageKey: string | null;
+        merchandisingParentId?: string | null;
       }
     ) => {
       if (!token) {
@@ -1121,6 +1156,8 @@ export function LookupAdminPage() {
                         <LookupValueEditRow
                           key={e.id}
                           entry={e}
+                          allEntries={entries}
+                          isCategoryType={selectedDto.id === "product_categories"}
                           accessToken={token}
                           canUploadCategoryImage={canUploadCategoryImage}
                           parentOptions={parentOptions}
@@ -1144,6 +1181,12 @@ export function LookupAdminPage() {
                                 {e.parentValueId
                                   ? parentRows.find((p) => p.id === e.parentValueId)?.label ?? e.parentValueId
                                   : "(not set)"}
+                              </span>
+                            ) : null}
+                            {e.merchandisingParentId ? (
+                              <span className="lookup-admin-page__parent">
+                                Parent category:{" "}
+                                {entries.find((p) => p.id === e.merchandisingParentId)?.label ?? e.merchandisingParentId}
                               </span>
                             ) : null}
                             <span className="lookup-admin-page__sort">Sort {e.sortOrder}</span>
@@ -1241,6 +1284,8 @@ function readLookupEntryImageKey(e: CommerceLookupValueDto): string {
 
 function LookupValueEditRow({
   entry,
+  allEntries,
+  isCategoryType,
   accessToken,
   canUploadCategoryImage,
   parentOptions,
@@ -1251,6 +1296,8 @@ function LookupValueEditRow({
   onSave,
 }: {
   entry: CommerceLookupValueDto;
+  allEntries: CommerceLookupValueDto[];
+  isCategoryType: boolean;
   accessToken: string | null;
   canUploadCategoryImage: boolean;
   parentOptions: { value: string; label: string }[];
@@ -1264,6 +1311,7 @@ function LookupValueEditRow({
     sortOrder: number;
     parentValueId: string | null;
     imageStorageKey: string | null;
+    merchandisingParentId?: string | null;
   }) => Promise<void>;
 }) {
   const normalizedImageKey = readLookupEntryImageKey(entry);
@@ -1272,6 +1320,7 @@ function LookupValueEditRow({
   const [label, setLabel] = useState(entry.label);
   const [sortOrder, setSortOrder] = useState(String(entry.sortOrder));
   const [parentValueId, setParentValueId] = useState(entry.parentValueId ?? "");
+  const [merchandisingParentId, setMerchandisingParentId] = useState(entry.merchandisingParentId ?? "");
   const [imageStorageKey, setImageStorageKey] = useState(normalizedImageKey);
   const [saving, setSaving] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -1281,6 +1330,7 @@ function LookupValueEditRow({
     setLabel(entry.label);
     setSortOrder(String(entry.sortOrder));
     setParentValueId(entry.parentValueId ?? "");
+    setMerchandisingParentId(entry.merchandisingParentId ?? "");
     setImageStorageKey(readLookupEntryImageKey(entry));
     setLocalError(null);
   }, [
@@ -1289,6 +1339,7 @@ function LookupValueEditRow({
     entry.label,
     entry.sortOrder,
     entry.parentValueId,
+    entry.merchandisingParentId,
     entry.imageStorageKey,
     (entry as Record<string, unknown>).ImageStorageKey,
   ]);
@@ -1319,6 +1370,7 @@ function LookupValueEditRow({
         sortOrder: so,
         parentValueId: parentRequired ? pid : null,
         imageStorageKey: showStorefrontImage ? (imageStorageKey.trim() || null) : entry.imageStorageKey ?? null,
+        merchandisingParentId: isCategoryType ? (merchandisingParentId.trim() || null) : entry.merchandisingParentId ?? null,
       });
     } finally {
       setSaving(false);
@@ -1363,6 +1415,26 @@ function LookupValueEditRow({
                   {o.label}
                 </option>
               ))}
+            </select>
+          </label>
+        ) : null}
+        {isCategoryType ? (
+          <label className="lookup-admin-page__field lookup-admin-page__field--span">
+            <span className="lookup-admin-page__label">Parent category (merchandising parent)</span>
+            <select
+              className="lookup-admin-page__select"
+              value={merchandisingParentId}
+              onChange={(e) => setMerchandisingParentId(e.target.value)}
+              aria-label="Parent category"
+            >
+              <option value="">— None (Root Category) —</option>
+              {allEntries
+                .filter((x) => x.id !== entry.id)
+                .map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label} ({x.code})
+                  </option>
+                ))}
             </select>
           </label>
         ) : null}

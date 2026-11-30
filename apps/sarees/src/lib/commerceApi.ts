@@ -435,6 +435,7 @@ export type UpdateCommerceLookupValueBody = {
   sortOrder: number;
   parentValueId?: string | null;
   imageStorageKey?: string | null;
+  merchandisingParentId?: string | null;
 };
 
 export async function updateCommerceLookupValue(
