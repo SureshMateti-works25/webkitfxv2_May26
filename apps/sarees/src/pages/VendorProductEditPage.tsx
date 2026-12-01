@@ -872,6 +872,11 @@ export function VendorProductEditPage() {
                   {mediaUploading ? "Uploading…" : "Choose image(s) or MP4 video"}
                 </label>
               </div>
+              {error ? (
+                <p role="alert" className="vendor-products-page__error" style={{ marginTop: "0.75rem" }}>
+                  {error}
+                </p>
+              ) : null}
             </div>
 
             {productId ? (
