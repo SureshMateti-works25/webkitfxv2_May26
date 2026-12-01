@@ -101,6 +101,7 @@ export function BulkColorMediaUploader({
     };
   }, []);
 
+  const productTag = productId.replace(/[^a-z0-9]/gi, "").slice(-4).toLowerCase() || "p1";
   const savedSkus = existingSkus.filter((s) => s.id.trim().length > 0);
   const isBusy = disabled || uploading;
 
@@ -111,7 +112,7 @@ export function BulkColorMediaUploader({
         return {
           ...r,
           targetSkuId: CREATE_NEW_SKU,
-          newSkuCode: `Color-${num}`,
+          newSkuCode: `Color-${num}-${productTag}`,
         };
       })
     );
@@ -125,7 +126,7 @@ export function BulkColorMediaUploader({
       const derived = deriveSkuCodeFromFilename(file.name);
       const isGeneric = /^([a-z_-]*\d+|image|img|photo|whatsapp.*|dsc.*)$/i.test(derived);
       const suggestedSku = isGeneric
-        ? `Color-${String(existingSkus.length + rows.length + i + 1).padStart(2, "0")}`
+        ? `Color-${String(existingSkus.length + rows.length + i + 1).padStart(2, "0")}-${productTag}`
         : derived;
       return {
         uid: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
@@ -163,27 +164,12 @@ export function BulkColorMediaUploader({
     onError(null);
 
     const role = batchRole.trim() || "front";
-    const existingByCodeLc = new Map<string, string>();
-    for (const s of savedSkus) {
-      const lc = s.skuCode.trim().toLowerCase();
-      if (lc && s.id) existingByCodeLc.set(lc, s.id);
-    }
-
-    const newSkuCodesToCreate: string[] = [];
-    const seenNewLc = new Set<string>();
     for (const row of rows) {
-      if (row.targetSkuId !== CREATE_NEW_SKU) continue;
-      const code = row.newSkuCode.trim();
-      if (!code) {
+      if (row.targetSkuId === CREATE_NEW_SKU && !row.newSkuCode.trim()) {
         const msg = `Enter a SKU code for "${row.file.name}" or choose an existing variant.`;
         setLocalError(msg);
         onError(msg);
         return;
-      }
-      const lc = code.toLowerCase();
-      if (!existingByCodeLc.has(lc) && !seenNewLc.has(lc)) {
-        seenNewLc.add(lc);
-        newSkuCodesToCreate.push(code);
       }
     }
 
@@ -191,27 +177,74 @@ export function BulkColorMediaUploader({
     setUploadProgress("Preparing…");
     const uploadedUids = new Set<string>();
     try {
+      const latestWs = await getVendorProductWorkspace(token, productId);
+      const latestSavedSkus = latestWs.skus.filter((s) => s.id.trim().length > 0);
+      const existingByCodeLc = new Map<string, string>();
+      for (const s of latestSavedSkus) {
+        const lc = s.skuCode.trim().toLowerCase();
+        if (lc && s.id) existingByCodeLc.set(lc, s.id);
+      }
+
+      const newSkuCodesToCreate: string[] = [];
+      const seenNewLc = new Set<string>();
+      for (const row of rows) {
+        if (row.targetSkuId !== CREATE_NEW_SKU) continue;
+        const code = row.newSkuCode.trim().slice(0, 64);
+        const lc = code.toLowerCase();
+        if (!existingByCodeLc.has(lc) && !seenNewLc.has(lc)) {
+          seenNewLc.add(lc);
+          newSkuCodesToCreate.push(code);
+        }
+      }
+
       let codeToSkuId = new Map(existingByCodeLc);
+      const originalLcToFinalLc = new Map<string, string>();
+
       if (newSkuCodesToCreate.length > 0) {
         setUploadProgress(`Creating ${newSkuCodesToCreate.length} colour SKU(s)…`);
-        await putVendorProductWorkspace(token, productId, {
-          skus: [
-            ...savedSkus.map((r) => ({
-              id: r.id || undefined,
-              skuCode: r.skuCode,
-              barcode: r.barcode ?? undefined,
-              status: r.status,
-              listPriceMinor: r.listPriceMinor,
-              compareAtPriceMinor: r.compareAtPriceMinor,
-            })),
-            ...newSkuCodesToCreate.map((code) => ({
-              skuCode: code,
-              status: "active",
-              listPriceMinor: null,
-              compareAtPriceMinor: null,
-            })),
-          ],
-        });
+        const baseSkusPayload = latestSavedSkus.map((r) => ({
+          id: r.id || undefined,
+          skuCode: r.skuCode,
+          barcode: r.barcode ?? undefined,
+          status: r.status,
+          listPriceMinor: r.listPriceMinor,
+          compareAtPriceMinor: r.compareAtPriceMinor,
+        }));
+
+        try {
+          await putVendorProductWorkspace(token, productId, {
+            skus: [
+              ...baseSkusPayload,
+              ...newSkuCodesToCreate.map((code) => ({
+                skuCode: code,
+                status: "active",
+                listPriceMinor: null,
+                compareAtPriceMinor: null,
+              })),
+            ],
+          });
+        } catch {
+          // If another product in the tenant already owns one of these SKU codes (e.g. "Color-01" or "red"),
+          // retry once with a unique product-scoped suffix so the batch upload succeeds cleanly.
+          const uniqueSuffix = `${productTag}-${Math.random().toString(36).slice(2, 5)}`;
+          const disambiguatedCodes = newSkuCodesToCreate.map((code) => {
+            const next = `${code.slice(0, 54)}-${uniqueSuffix}`;
+            originalLcToFinalLc.set(code.toLowerCase(), next.toLowerCase());
+            return next;
+          });
+          await putVendorProductWorkspace(token, productId, {
+            skus: [
+              ...baseSkusPayload,
+              ...disambiguatedCodes.map((code) => ({
+                skuCode: code,
+                status: "active",
+                listPriceMinor: null,
+                compareAtPriceMinor: null,
+              })),
+            ],
+          });
+        }
+
         const refreshed = await getVendorProductWorkspace(token, productId);
         codeToSkuId = new Map<string, string>();
         for (const s of refreshed.skus) {
@@ -223,10 +256,12 @@ export function BulkColorMediaUploader({
       for (let idx = 0; idx < rows.length; idx++) {
         const row = rows[idx]!;
         setUploadProgress(`Uploading ${idx + 1} of ${rows.length}…`);
+        const origLc = row.newSkuCode.trim().slice(0, 64).toLowerCase();
+        const resolvedLc = originalLcToFinalLc.get(origLc) ?? origLc;
         const skuId =
           row.targetSkuId !== CREATE_NEW_SKU
             ? row.targetSkuId
-            : codeToSkuId.get(row.newSkuCode.trim().toLowerCase());
+            : codeToSkuId.get(resolvedLc);
         if (!skuId) {
           throw new Error(`Could not resolve SKU for "${row.file.name}".`);
         }
