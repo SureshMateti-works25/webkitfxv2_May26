@@ -39,6 +39,13 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
 export async function optimizeImageForUpload(file: File): Promise<File> {
   if (typeof document === "undefined") return file;
 
+  if (
+    file.type.toLowerCase().startsWith("video/") ||
+    /\.(mp4|webm|mov)$/i.test(file.name)
+  ) {
+    return file;
+  }
+
   const isWebSafe = WEB_SAFE_TYPES.has(file.type.toLowerCase());
   if (isWebSafe && file.size > 0 && file.size <= MAX_PASSTHROUGH_BYTES) {
     return file;

@@ -3,7 +3,7 @@ namespace Commerce.Api.Catalog;
 public sealed record ProductImageIndicatorDto(string Kind, string? Label, string Placement);
 
 /// <param name="SkuId">When set, this image is attached to that SKU (e.g. colour variant); null = product-level.</param>
-public sealed record ProductGalleryImageDto(string StorageKey, string Role, int SortOrder, string? SkuId);
+public sealed record ProductGalleryImageDto(string StorageKey, string Role, int SortOrder, string? SkuId, string? MimeType = null);
 
 /// <summary>One colour / variant option in the PDP matrix: pick SKU → show that SKU’s angle rail.</summary>
 public sealed record SkuGalleryFacetDto(string SkuId, string SkuCode, string? SwatchStorageKey);

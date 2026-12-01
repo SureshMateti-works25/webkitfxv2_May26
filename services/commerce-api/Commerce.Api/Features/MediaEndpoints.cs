@@ -11,16 +11,23 @@ namespace Commerce.Api.Features;
 
 public static class MediaEndpoints
 {
-    private const long MaxUploadBytes = 10 * 1024 * 1024; // 10 MB
+    private const long MaxImageUploadBytes = 10 * 1024 * 1024; // 10 MB
+    private const long MaxVideoUploadBytes = 25 * 1024 * 1024; // 25 MB
 
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> AllowedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jpg", ".jpeg", ".png", ".webp", ".gif"
     };
 
+    private static readonly HashSet<string> AllowedVideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4", ".webm", ".mov"
+    };
+
     private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"
+        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif",
+        "video/mp4", "video/webm", "video/quicktime"
     };
 
     private static string? PortalUserId(ClaimsPrincipal user) =>
@@ -41,7 +48,9 @@ public static class MediaEndpoints
             .WithName("MediaListByProduct");
     }
 
-    private static bool MatchesImageMagicBytes(ReadOnlySpan<byte> header, string ext)
+    private static bool IsVideoExtension(string ext) => AllowedVideoExtensions.Contains(ext);
+
+    private static bool MatchesMediaMagicBytes(ReadOnlySpan<byte> header, string ext)
     {
         if (header.Length < 4) return false;
         return ext.ToLowerInvariant() switch
@@ -52,6 +61,9 @@ public static class MediaEndpoints
             ".webp" => header.Length >= 12
                        && header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
                        && header[8] == (byte)'W' && header[9] == (byte)'E' && header[10] == (byte)'B' && header[11] == (byte)'P',
+            ".mp4" or ".mov" => header.Length >= 8
+                                && header[4] == (byte)'f' && header[5] == (byte)'t' && header[6] == (byte)'y' && header[7] == (byte)'p',
+            ".webm" => header[0] == 0x1A && header[1] == 0x45 && header[2] == 0xDF && header[3] == 0xA3,
             _ => false
         };
     }
@@ -124,24 +136,11 @@ public static class MediaEndpoints
             return Results.BadRequest(new { error = "file field required" });
         }
 
-        if (file.Length > MaxUploadBytes)
-        {
-            await audit.RecordAsync(
-                AuditActions.MediaUpload,
-                "failure",
-                tenantId,
-                actorId,
-                "media_asset",
-                null,
-                new { reason = "file_too_large", bytes = file.Length },
-                http,
-                ct);
-            return Results.BadRequest(new { error = "File exceeds the 10 MB maximum upload size." });
-        }
-
         var ext = Path.GetExtension(file.FileName ?? "").Trim();
         var mime = (file.ContentType ?? "").Split(';')[0].Trim();
-        if (!AllowedExtensions.Contains(ext) || (!string.IsNullOrEmpty(mime) && !AllowedMimeTypes.Contains(mime)))
+        var isVideo = IsVideoExtension(ext);
+        var isAllowedExt = AllowedImageExtensions.Contains(ext) || isVideo;
+        if (!isAllowedExt || (!string.IsNullOrEmpty(mime) && !AllowedMimeTypes.Contains(mime)))
         {
             await audit.RecordAsync(
                 AuditActions.MediaUpload,
@@ -153,7 +152,23 @@ public static class MediaEndpoints
                 new { reason = "unsupported_media_type", ext, mime },
                 http,
                 ct);
-            return Results.BadRequest(new { error = "Only JPEG, PNG, WebP, and GIF images are allowed." });
+            return Results.BadRequest(new { error = "Only JPEG, PNG, WebP, GIF images and MP4/WebM/MOV videos are allowed." });
+        }
+
+        var maxAllowedBytes = isVideo ? MaxVideoUploadBytes : MaxImageUploadBytes;
+        if (file.Length > maxAllowedBytes)
+        {
+            await audit.RecordAsync(
+                AuditActions.MediaUpload,
+                "failure",
+                tenantId,
+                actorId,
+                "media_asset",
+                null,
+                new { reason = "file_too_large", bytes = file.Length },
+                http,
+                ct);
+            return Results.BadRequest(new { error = isVideo ? "Video exceeds the 25 MB maximum upload size." : "File exceeds the 10 MB maximum upload size." });
         }
 
         string? pid = null;
@@ -221,13 +236,13 @@ public static class MediaEndpoints
             }
         }
 
-        await using var uploadStream = new MemoryStream((int)Math.Min(file.Length, MaxUploadBytes));
+        await using var uploadStream = new MemoryStream((int)Math.Min(file.Length, maxAllowedBytes));
         await file.CopyToAsync(uploadStream, ct);
         uploadStream.Position = 0;
 
         var header = new byte[Math.Min(16, (int)uploadStream.Length)];
         _ = await uploadStream.ReadAsync(header, ct);
-        if (!MatchesImageMagicBytes(header, ext))
+        if (!MatchesMediaMagicBytes(header, ext))
         {
             await audit.RecordAsync(
                 AuditActions.MediaUpload,
@@ -239,7 +254,7 @@ public static class MediaEndpoints
                 new { reason = "magic_bytes_mismatch", ext },
                 http,
                 ct);
-            return Results.BadRequest(new { error = "Uploaded file content does not match a supported image format." });
+            return Results.BadRequest(new { error = "Uploaded file content does not match a supported image or video format." });
         }
 
         uploadStream.Position = 0;
@@ -274,7 +289,7 @@ public static class MediaEndpoints
                 Locale = null
             });
 
-            if (trackedProduct is not null)
+            if (trackedProduct is not null && !isVideo)
             {
                 var heroish = r.Equals("front", StringComparison.OrdinalIgnoreCase)
                     || r.Equals("hero", StringComparison.OrdinalIgnoreCase)

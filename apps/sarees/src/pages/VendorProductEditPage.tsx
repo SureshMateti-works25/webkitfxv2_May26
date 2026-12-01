@@ -11,6 +11,7 @@ import {
   deleteVendorProductWorkspaceMedia,
   formatCommerceApiError,
   getVendorProductWorkspace,
+  isVideoMedia,
   mediaAssetUrl,
   putVendorProductWorkspace,
   uploadVendorProductMedia,
@@ -65,15 +66,30 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "typeAttrs", label: "Type extras" },
 ];
 
-const MEDIA_ROLE_PRESETS = ["hero", "gallery", "front", "back", "detail", "drape", "pallu", "swatch"] as const;
+const MEDIA_ROLE_PRESETS = ["hero", "gallery", "front", "back", "detail", "drape", "pallu", "video", "swatch"] as const;
 
-function VendorMediaThumb({ href }: { href: string }) {
+function VendorMediaThumb({ href, mimeType }: { href: string; mimeType?: string }) {
   const [broken, setBroken] = useState(false);
+  const isVideo = isVideoMedia(href, mimeType);
   if (broken) {
     return (
-      <span className="vendor-media-card__thumb vendor-media-card__thumb--missing" aria-label="Image unavailable">
+      <span className="vendor-media-card__thumb vendor-media-card__thumb--missing" aria-label="Media unavailable">
         Unavailable
       </span>
+    );
+  }
+  if (isVideo) {
+    return (
+      <a href={href} target="_blank" rel="noreferrer" className="vendor-media-card__thumb vendor-media-card__thumb--video">
+        <video
+          src={href}
+          muted
+          playsInline
+          preload="metadata"
+          onError={() => setBroken(true)}
+        />
+        <span className="vendor-media-card__play-badge" aria-label="Video">▶</span>
+      </a>
     );
   }
   return (
@@ -809,7 +825,7 @@ export function VendorProductEditPage() {
                   id="vendor-single-media-upload"
                   ref={mediaFileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/mp4,.mp4,video/webm,.webm,video/quicktime,.mov"
                   multiple
                   className="vendor-media-upload__input-native"
                   disabled={mediaUploading || !productId}
@@ -853,7 +869,7 @@ export function VendorProductEditPage() {
                   htmlFor="vendor-single-media-upload"
                   className={`shell-btn shell-btn--primary${mediaUploading || !productId ? " shell-btn--disabled" : ""}`}
                 >
-                  {mediaUploading ? "Uploading…" : "Choose image(s) to upload"}
+                  {mediaUploading ? "Uploading…" : "Choose image(s) or MP4 video"}
                 </label>
               </div>
             </div>
@@ -884,7 +900,7 @@ export function VendorProductEditPage() {
                     : null;
                   return (
                     <li key={m.id} className="vendor-media-card">
-                      <VendorMediaThumb href={href} />
+                      <VendorMediaThumb href={href} mimeType={m.mimeType} />
                       <div className="vendor-media-card__meta">
                         <strong>{m.role}</strong>
                         {skuLabel ? (

@@ -425,6 +425,11 @@ public static class VendorProductWorkspaceEndpoints
         || role.Equals("hero", StringComparison.OrdinalIgnoreCase)
         || role.Equals("primary", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsVideoKey(string key) =>
+        key.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
+        || key.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)
+        || key.EndsWith(".mov", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Pick PLP/card hero from remaining gallery rows (same rules as upload).</summary>
     private static string? PickHeroStorageKeyFromMediaRows(IReadOnlyList<(string Role, string StorageKey)> rows)
     {
@@ -432,7 +437,12 @@ public static class VendorProductWorkspaceEndpoints
             return null;
         foreach (var (role, key) in rows)
         {
-            if (IsHeroishMediaRole(role))
+            if (IsHeroishMediaRole(role) && !IsVideoKey(key))
+                return key;
+        }
+        foreach (var (_, key) in rows)
+        {
+            if (!IsVideoKey(key))
                 return key;
         }
 

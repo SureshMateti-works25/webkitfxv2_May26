@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { mediaAssetUrl } from "../lib/commerceApi.js";
+import { isVideoMedia, mediaAssetUrl } from "../lib/commerceApi.js";
 import { ProductCardPrices } from "./ProductCardPrices.js";
 import { WhatsAppFab } from "./WhatsAppFab.js";
 
@@ -19,6 +19,7 @@ export type ProductImageFullViewSlide = {
   skuId?: string | null;
   skuCode?: string | null;
   role?: string | null;
+  mimeType?: string | null;
 };
 
 export type ProductImageFullViewProps = {
@@ -190,20 +191,32 @@ export function ProductImageFullView({
         onTouchEnd={handleTouchEnd}
       >
         {!broken ? (
-          <img
-            key={String(active) + src}
-            src={src}
-            alt=""
-            className="product-image-fullview__img"
-            onLoad={(e) => {
-              if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
-                setBroken(true);
-              }
-            }}
-            onError={() => setBroken(true)}
-          />
+          isVideoMedia(cur.storageKey, cur.mimeType) ? (
+            <video
+              key={String(active) + src}
+              src={src}
+              controls
+              autoPlay
+              playsInline
+              className="product-image-fullview__img"
+              onError={() => setBroken(true)}
+            />
+          ) : (
+            <img
+              key={String(active) + src}
+              src={src}
+              alt=""
+              className="product-image-fullview__img"
+              onLoad={(e) => {
+                if (e.currentTarget.naturalWidth <= 2 && e.currentTarget.naturalHeight <= 2) {
+                  setBroken(true);
+                }
+              }}
+              onError={() => setBroken(true)}
+            />
+          )
         ) : (
-          <p className="product-image-fullview__img-fallback">Image unavailable</p>
+          <p className="product-image-fullview__img-fallback">Media unavailable</p>
         )}
         {vendorCode?.trim() || curSlideSku ? (
           <div className="product-image-fullview__codes" aria-label="Vendor and SKU">

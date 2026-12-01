@@ -499,7 +499,15 @@ export type CatalogProductGalleryImage = {
   sortOrder: number;
   /** When set, media is attached to this SKU (colour variant); storefront can filter angles by selected SKU. */
   skuId?: string | null;
+  mimeType?: string | null;
 };
+
+export function isVideoMedia(storageKeyOrUrl: string | null | undefined, mimeType?: string | null): boolean {
+  const mime = mimeType?.trim().toLowerCase() ?? "";
+  if (mime.startsWith("video/")) return true;
+  const key = storageKeyOrUrl?.trim() ?? "";
+  return /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(key);
+}
 
 export type SkuGalleryFacet = {
   skuId: string;
@@ -652,6 +660,7 @@ function normalizeGalleryImage(row: Record<string, unknown>): CatalogProductGall
     role: String(row.role ?? row.Role ?? ""),
     sortOrder: Number(row.sortOrder ?? row.SortOrder ?? 0),
     skuId,
+    mimeType: optionalStringField(row, "mimeType", "MimeType"),
   };
 }
 

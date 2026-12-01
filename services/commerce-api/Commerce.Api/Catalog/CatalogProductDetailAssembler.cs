@@ -126,14 +126,20 @@ public static class CatalogProductDetailAssembler
                 sku != null ? sku.SkuCode : "",
                 pm.SortOrder,
                 pm.Id
-            select new { ma.StorageKey, pm.Role, pm.SortOrder, pm.SkuId }
+            select new { ma.StorageKey, pm.Role, pm.SortOrder, pm.SkuId, ma.MimeType }
         ).ToListAsync(ct);
 
         var gallery = galleryRows
-            .Select(g => new ProductGalleryImageDto(g.StorageKey, g.Role, g.SortOrder, g.SkuId))
+            .Select(g => new ProductGalleryImageDto(g.StorageKey, g.Role, g.SortOrder, g.SkuId, g.MimeType))
             .ToList();
 
         var (angles, colors) = CatalogProductGallerySplit.Split(gallery);
+
+        static bool IsVideoItem(ProductGalleryImageDto g) =>
+            (!string.IsNullOrWhiteSpace(g.MimeType) && g.MimeType.StartsWith("video/", StringComparison.OrdinalIgnoreCase))
+            || g.StorageKey.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
+            || g.StorageKey.EndsWith(".webm", StringComparison.OrdinalIgnoreCase)
+            || g.StorageKey.EndsWith(".mov", StringComparison.OrdinalIgnoreCase);
 
         var facetSkuIds = gallery
             .Where(x => !string.IsNullOrWhiteSpace(x.SkuId))
@@ -149,8 +155,10 @@ public static class CatalogProductDetailAssembler
         foreach (var s in skuOrderRows)
         {
             var swatch = gallery.FirstOrDefault(g =>
-                string.Equals(g.SkuId, s.Id, StringComparison.Ordinal) && CatalogProductGallerySplit.IsColorRole(g.Role));
-            var fallback = gallery.FirstOrDefault(g => string.Equals(g.SkuId, s.Id, StringComparison.Ordinal));
+                string.Equals(g.SkuId, s.Id, StringComparison.Ordinal) && CatalogProductGallerySplit.IsColorRole(g.Role) && !IsVideoItem(g));
+            var fallback = gallery.FirstOrDefault(g =>
+                string.Equals(g.SkuId, s.Id, StringComparison.Ordinal) && !IsVideoItem(g))
+                ?? gallery.FirstOrDefault(g => string.Equals(g.SkuId, s.Id, StringComparison.Ordinal));
             skuGalleryFacets.Add(new SkuGalleryFacetDto(s.Id, s.SkuCode, swatch?.StorageKey ?? fallback?.StorageKey));
         }
 

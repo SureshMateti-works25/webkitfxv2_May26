@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CatalogThumbnail } from "./CatalogThumbnail.js";
 import { ProductImageOverlays } from "./ProductImageOverlays.js";
 import { WhatsAppFab } from "./WhatsAppFab.js";
-import type {
-  CatalogProductDetail,
-  CatalogProductGalleryImage,
-  ProductImageIndicator,
-  SkuGalleryFacet,
+import {
+  isVideoMedia,
+  type CatalogProductDetail,
+  type CatalogProductGalleryImage,
+  type ProductImageIndicator,
+  type SkuGalleryFacet,
 } from "../lib/commerceApi.js";
 
 export type StorefrontGallerySkuDetail = { skuId: string | null; skuCode: string | null };
@@ -26,6 +27,7 @@ export type ProductStorefrontGallerySlide = {
   skuId?: string | null;
   skuCode?: string | null;
   role?: string | null;
+  mimeType?: string | null;
 };
 
 export type ProductStorefrontGalleryProps = {
@@ -183,7 +185,12 @@ function ThumbnailRail(props: {
               aria-label={getItemAriaLabel?.(i) ?? `${variant === "angle" ? "View" : "Colour"} ${i + 1}`}
               onClick={() => onSelect(i)}
             >
-              <CatalogThumbnail storageKey={img.storageKey} alt="" mediaClassName="pdp-storefront-rail__media" />
+              <CatalogThumbnail
+                storageKey={img.storageKey}
+                mimeType={img.mimeType}
+                alt=""
+                mediaClassName="pdp-storefront-rail__media"
+              />
             </button>
           ))}
         </div>
@@ -649,8 +656,12 @@ function SkuMatrixProductGallery({
               onStepColor={goColor}
             />
             <div
-              className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
-              onClick={openFullViewCurrent}
+              className={`product-storefront-gallery__hit${isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? "" : " product-storefront-gallery__hit--zoomable"}`}
+              onClick={() => {
+                if (!isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType)) {
+                  openFullViewCurrent();
+                }
+              }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowLeft" && canNavigate) {
                   e.preventDefault();
@@ -672,18 +683,20 @@ function SkuMatrixProductGallery({
                   goColor(1);
                   return;
                 }
-                if (e.key === "Enter" || e.key === " ") {
+                if ((e.key === "Enter" || e.key === " ") && !isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType)) {
                   e.preventDefault();
                   openFullViewCurrent();
                 }
               }}
-              role="button"
-              tabIndex={0}
-              aria-label="Open full screen gallery"
+              role={isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? undefined : "button"}
+              tabIndex={isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? undefined : 0}
+              aria-label={isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? undefined : "Open full screen gallery"}
             >
               <CatalogThumbnail
                 key={(mainSlide?.storageKey ?? "") + String(safeAngleIdx) + selectedSkuId}
                 storageKey={mainSlide?.storageKey ?? ""}
+                mimeType={mainSlide?.mimeType}
+                mode="stage"
                 alt={title}
                 mediaClassName="product-storefront-gallery__media"
                 priority="high"
@@ -956,8 +969,12 @@ function LegacyProductStorefrontGallery({
           onStepColor={goLegacyColor}
         />
         <div
-          className="product-storefront-gallery__hit product-storefront-gallery__hit--zoomable"
-          onClick={() => onRequestFullView(fullViewGalleryIndex)}
+          className={`product-storefront-gallery__hit${isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? "" : " product-storefront-gallery__hit--zoomable"}`}
+          onClick={() => {
+            if (!isVideoMedia(mainSlide.storageKey, mainSlide.mimeType)) {
+              onRequestFullView(fullViewGalleryIndex);
+            }
+          }}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft" && canNavigateLegacy) {
               e.preventDefault();
@@ -979,18 +996,20 @@ function LegacyProductStorefrontGallery({
               goLegacyColor(1);
               return;
             }
-            if (e.key === "Enter" || e.key === " ") {
+            if ((e.key === "Enter" || e.key === " ") && !isVideoMedia(mainSlide.storageKey, mainSlide.mimeType)) {
               e.preventDefault();
               onRequestFullView(fullViewGalleryIndex);
             }
           }}
-          role="button"
-          tabIndex={0}
-          aria-label="Open full screen gallery"
+          role={isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? undefined : "button"}
+          tabIndex={isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? undefined : 0}
+          aria-label={isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? undefined : "Open full screen gallery"}
         >
           <CatalogThumbnail
             key={mainSlide.storageKey + String(safeIdx)}
             storageKey={mainSlide.storageKey}
+            mimeType={mainSlide.mimeType}
+            mode="stage"
             alt={title}
             mediaClassName="product-storefront-gallery__media"
             priority="high"
