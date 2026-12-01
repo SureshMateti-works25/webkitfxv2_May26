@@ -6679,13 +6679,13 @@ label.shell-btn {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   min-height: 2.5rem;
-  padding: 0.35rem 0.9rem;
+  padding: 0.35rem 0.65rem;
   font-family: var(--font-ui);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   text-decoration: none;
   color: #4a2a1b;

@@ -27,21 +27,35 @@ export function BoutiquePage() {
     let cancelled = false;
     setItems(null);
     setError(null);
-    void listCatalogProducts({
-      vendor: decodedVendor || undefined,
-      page: 1,
-      pageSize: decodedVendor ? 48 : 60,
-      sort,
-    })
-      .then((res) => {
+    void (async () => {
+      try {
+        const res = await listCatalogProducts({
+          vendor: decodedVendor || undefined,
+          page: 1,
+          pageSize: decodedVendor ? 48 : 60,
+          sort,
+        });
         if (cancelled) return;
+        if (decodedVendor && res.items.length === 0) {
+          // Fallback: vendorCode on cards can be a portal ID (e.g. u_...) that the ?vendor= query
+          // does not match by display name, so filter the active catalogue by vendorCode client-side.
+          const allRes = await listCatalogProducts({ page: 1, pageSize: 60, sort });
+          if (cancelled) return;
+          const targetLc = decodedVendor.toLowerCase();
+          const matched = allRes.items.filter(
+            (p) => (p.vendorCode ?? "").trim().toLowerCase() === targetLc
+          );
+          setItems(matched);
+          setTotalCount(matched.length);
+          return;
+        }
         setItems(res.items);
         setTotalCount(res.totalCount);
-      })
-      .catch((e) => {
+      } catch (e) {
         if (cancelled) return;
         setError(e instanceof Error ? e.message : "Could not load boutique sarees.");
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
@@ -178,15 +192,14 @@ export function BoutiquePage() {
         </div>
 
         <div className="boutique-hero__actions">
-          <label className="boutique-sort">
-            <span className="sr-only">Sort sarees</span>
+          <div className="boutique-sort">
             <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort boutique sarees">
               <option value="published_desc">Newest first</option>
               <option value="trending">Trending</option>
               <option value="price_asc">Price: Low to High</option>
               <option value="price_desc">Price: High to Low</option>
             </select>
-          </label>
+          </div>
           <button type="button" className="shell-btn shell-btn--outline" onClick={() => void handleShare()}>
             {copied ? "Link copied!" : "Share boutique"}
           </button>
