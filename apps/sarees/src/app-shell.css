@@ -3363,7 +3363,7 @@
   gap: 0.7rem;
   width: 100%;
   min-height: 0;
-  height: clamp(32rem, 84vh, 56rem);
+  height: clamp(36rem, 90vh, 64rem);
   max-height: none;
 }
 
@@ -3407,8 +3407,8 @@
     display: block !important;
     position: relative !important;
     aspect-ratio: 3 / 4 !important;
-    min-height: clamp(24rem, 65vh, 42rem) !important;
-    height: clamp(24rem, 65vh, 42rem) !important;
+    min-height: clamp(28rem, 74vh, 48rem) !important;
+    height: clamp(28rem, 74vh, 48rem) !important;
     width: 100% !important;
     max-width: 100% !important;
     flex: none !important;
@@ -3416,11 +3416,18 @@
   }
 }
 
-.product-storefront-gallery__expand {
+.product-storefront-gallery__top-actions {
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
   z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.product-storefront-gallery__expand {
+  position: static;
   padding: 0.28rem 0.55rem;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.35);
@@ -3433,6 +3440,19 @@
   text-transform: uppercase;
   cursor: pointer;
   backdrop-filter: blur(6px);
+}
+
+.product-storefront-gallery__expand.is-active {
+  background: #8b4513;
+  border-color: rgba(243, 207, 130, 0.85);
+}
+
+.product-storefront-gallery__hit--zoomed {
+  cursor: zoom-out;
+}
+
+.catalog-thumb__img {
+  transition: transform 0.2s ease-out;
 }
 
 /* Offset top-end badges inside storefront gallery frame below Full screen button */

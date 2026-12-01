@@ -277,6 +277,12 @@ function SkuMatrixProductGallery({
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [codesExpanded, setCodesExpanded] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 35 });
+
+  useEffect(() => {
+    setIsZoomed(false);
+  }, [selectedSkuId, angleIdx, product.id]);
 
   useEffect(() => {
     const first = facets[0]?.skuId ?? "";
@@ -611,17 +617,34 @@ function SkuMatrixProductGallery({
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
-            <button
-              type="button"
-              className="product-storefront-gallery__expand"
-              aria-label="View product photos full screen"
-              onClick={(e) => {
-                e.stopPropagation();
-                openFullViewCurrent();
-              }}
-            >
-              Full screen
-            </button>
+            <div className="product-storefront-gallery__top-actions">
+              {!isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? (
+                <button
+                  type="button"
+                  className={`product-storefront-gallery__expand${isZoomed ? " is-active" : ""}`}
+                  aria-pressed={isZoomed}
+                  aria-label={isZoomed ? "Switch to normal image view" : "Zoom in on saree image"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsZoomed((z) => !z);
+                    setZoomOrigin({ x: 50, y: 35 });
+                  }}
+                >
+                  {isZoomed ? "Normal" : "Zoom"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="product-storefront-gallery__expand"
+                aria-label="View product photos full screen"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openFullViewCurrent();
+                }}
+              >
+                Full screen
+              </button>
+            </div>
             {canNavigate ? (
               <button
                 type="button"
@@ -656,10 +679,19 @@ function SkuMatrixProductGallery({
               onStepColor={goColor}
             />
             <div
-              className={`product-storefront-gallery__hit${isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? "" : " product-storefront-gallery__hit--zoomable"}`}
+              className={`product-storefront-gallery__hit${isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? "" : isZoomed ? " product-storefront-gallery__hit--zoomed" : " product-storefront-gallery__hit--zoomable"}`}
+              onMouseMove={(e) => {
+                if (!isZoomed || isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType)) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+                const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+                setZoomOrigin({ x, y });
+              }}
               onClick={() => {
                 if (!isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType)) {
-                  openFullViewCurrent();
+                  if (isZoomed) setIsZoomed(false);
+                  else openFullViewCurrent();
                 }
               }}
               onKeyDown={(e) => {
@@ -697,6 +729,8 @@ function SkuMatrixProductGallery({
                 storageKey={mainSlide?.storageKey ?? ""}
                 mimeType={mainSlide?.mimeType}
                 mode="stage"
+                zoomed={isZoomed && !isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType)}
+                zoomOrigin={zoomOrigin}
                 alt={title}
                 mediaClassName="product-storefront-gallery__media"
                 priority="high"
@@ -798,6 +832,12 @@ function LegacyProductStorefrontGallery({
 
   const [mainIdx, setMainIdx] = useState(0);
   const [codesExpanded, setCodesExpanded] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 35 });
+
+  useEffect(() => {
+    setIsZoomed(false);
+  }, [mainIdx, product.id]);
   useEffect(() => {
     setMainIdx(0);
   }, [product.id]);
@@ -924,17 +964,34 @@ function LegacyProductStorefrontGallery({
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        <button
-          type="button"
-          className="product-storefront-gallery__expand"
-          aria-label="View product photos full screen"
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestFullView(fullViewGalleryIndex);
-          }}
-        >
-          Full screen
-        </button>
+        <div className="product-storefront-gallery__top-actions">
+          {!isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? (
+            <button
+              type="button"
+              className={`product-storefront-gallery__expand${isZoomed ? " is-active" : ""}`}
+              aria-pressed={isZoomed}
+              aria-label={isZoomed ? "Switch to normal image view" : "Zoom in on saree image"}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsZoomed((z) => !z);
+                setZoomOrigin({ x: 50, y: 35 });
+              }}
+            >
+              {isZoomed ? "Normal" : "Zoom"}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="product-storefront-gallery__expand"
+            aria-label="View product photos full screen"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestFullView(fullViewGalleryIndex);
+            }}
+          >
+            Full screen
+          </button>
+        </div>
         {canNavigateLegacy ? (
           <button
             type="button"
@@ -969,10 +1026,19 @@ function LegacyProductStorefrontGallery({
           onStepColor={goLegacyColor}
         />
         <div
-          className={`product-storefront-gallery__hit${isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? "" : " product-storefront-gallery__hit--zoomable"}`}
+          className={`product-storefront-gallery__hit${isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? "" : isZoomed ? " product-storefront-gallery__hit--zoomed" : " product-storefront-gallery__hit--zoomable"}`}
+          onMouseMove={(e) => {
+            if (!isZoomed || isVideoMedia(mainSlide.storageKey, mainSlide.mimeType)) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+            const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+            setZoomOrigin({ x, y });
+          }}
           onClick={() => {
             if (!isVideoMedia(mainSlide.storageKey, mainSlide.mimeType)) {
-              onRequestFullView(fullViewGalleryIndex);
+              if (isZoomed) setIsZoomed(false);
+              else onRequestFullView(fullViewGalleryIndex);
             }
           }}
           onKeyDown={(e) => {
@@ -1010,6 +1076,8 @@ function LegacyProductStorefrontGallery({
             storageKey={mainSlide.storageKey}
             mimeType={mainSlide.mimeType}
             mode="stage"
+            zoomed={isZoomed && !isVideoMedia(mainSlide.storageKey, mainSlide.mimeType)}
+            zoomOrigin={zoomOrigin}
             alt={title}
             mediaClassName="product-storefront-gallery__media"
             priority="high"

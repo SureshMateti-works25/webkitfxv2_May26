@@ -12,6 +12,9 @@ type Props = {
   priority?: "high" | "low";
   /** `stage` renders interactive video controls; `thumb` renders a muted video preview with play badge. */
   mode?: "thumb" | "stage";
+  /** When true, scales image on the main stage for detail inspection. */
+  zoomed?: boolean;
+  zoomOrigin?: { x: number; y: number };
 };
 
 /**
@@ -25,6 +28,8 @@ export function CatalogThumbnail({
   mediaClassName = "",
   priority,
   mode = "thumb",
+  zoomed = false,
+  zoomOrigin = { x: 50, y: 35 },
 }: Props) {
   const [brokenKey, setBrokenKey] = useState<string | null>(null);
   const trimmed = storageKey?.trim() ?? "";
@@ -77,7 +82,15 @@ export function CatalogThumbnail({
               }
             }}
             onError={() => setBrokenKey(trimmed)}
-            className="catalog-thumb__img"
+            className={`catalog-thumb__img${zoomed ? " catalog-thumb__img--zoomed" : ""}`}
+            style={
+              zoomed
+                ? {
+                    transform: "scale(1.85)",
+                    transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
+                  }
+                : undefined
+            }
           />
         ) : null}
       </div>
