@@ -3551,13 +3551,24 @@
   display: block;
 }
 
-/* PDP hero: fill frame (cover) but crop from natural top-center portrait focal point */
-.product-storefront-gallery .catalog-thumb__img {
+/* PDP main stage: show full saree image without cropping */
+.product-storefront-gallery__media .catalog-thumb__img {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: cover;
-  object-position: center 20%;
+  object-fit: contain;
+  object-position: center center;
+  background: #faf6f0;
+}
+
+.product-storefront-gallery__media .catalog-thumb__video {
+  object-fit: contain;
+  object-position: center center;
+  background: #140b08;
+}
+
+.product-storefront-gallery__frame--video .product-storefront-gallery__codes {
+  bottom: 3.5rem;
 }
 
 .product-storefront-gallery__codes {

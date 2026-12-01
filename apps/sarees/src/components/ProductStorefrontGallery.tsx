@@ -607,7 +607,7 @@ function SkuMatrixProductGallery({
           ) : null}
 
           <div
-            className="product-storefront-gallery__frame"
+            className={`product-storefront-gallery__frame${isVideoMedia(mainSlide?.storageKey, mainSlide?.mimeType) ? " product-storefront-gallery__frame--video" : ""}`}
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
           >
@@ -920,7 +920,7 @@ function LegacyProductStorefrontGallery({
       ) : null}
 
       <div
-        className="product-storefront-gallery__frame"
+        className={`product-storefront-gallery__frame${isVideoMedia(mainSlide.storageKey, mainSlide.mimeType) ? " product-storefront-gallery__frame--video" : ""}`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >

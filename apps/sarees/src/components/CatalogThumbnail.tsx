@@ -41,8 +41,11 @@ export function CatalogThumbnail({
             <video
               src={src}
               controls
+              autoPlay
+              muted
+              loop
               playsInline
-              preload="metadata"
+              preload="auto"
               onError={() => setBrokenKey(trimmed)}
               className="catalog-thumb__img catalog-thumb__video"
             />
