@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { BulkColorMediaUploader } from "../components/BulkColorMediaUploader.js";
+import { VendorCollectionsPanel } from "../components/VendorCollectionsPanel.js";
 import {
   CATALOG_PRODUCT_TYPE_ID,
   createVendorProduct,
@@ -30,7 +31,6 @@ import { fetchSareesVendorProductCoreLookups } from "../lib/fetchSareesVendorPro
 import { optimizeImageForUpload } from "../lib/optimizeImageFile.js";
 import type { ResolvedLookupSelectPatch } from "../lib/lookupFormBindings.js";
 import {
-  vendorProductCollectionsForm,
   vendorProductEnquiriesForm,
   vendorProductFacetsForm,
   vendorProductOrdersForm,
@@ -1134,32 +1134,17 @@ export function VendorProductEditPage() {
           </JsonForm>
         ) : null}
 
-        {activeTab === "collections" ? (
-          <JsonForm
-            form={vendorProductCollectionsForm}
-            seedValues={formSeed}
-            resetKey={workspaceRev}
-            onSubmit={async (values) => {
-              if (!productId) return;
-              setSaving(true);
-              setError(null);
-              try {
-                const csv = String(getAtPath(values, "collections.idsCsv") ?? "").trim();
-                const collectionIds = csv.length === 0 ? [] : csv.split(",").map((s) => s.trim()).filter(Boolean);
-                await putVendorProductWorkspace(token, productId, { collectionIds });
-                await loadWorkspace();
-                flash("Collections saved.");
-              } catch (e) {
-                setError(formatCommerceApiError(e));
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            <button type="submit" className="shell-btn shell-btn--primary" disabled={saving}>
-              Save collections
-            </button>
-          </JsonForm>
+        {activeTab === "collections" && productId ? (
+          <VendorCollectionsPanel
+            token={token}
+            productId={productId}
+            assignedIdsCsv={String(workspace?.collections?.idsCsv ?? "")}
+            saving={saving}
+            onSavingChange={setSaving}
+            onSaved={loadWorkspace}
+            onFlash={flash}
+            onError={setError}
+          />
         ) : null}
 
         {activeTab === "attributes" ? (

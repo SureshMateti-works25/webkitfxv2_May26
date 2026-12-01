@@ -33,6 +33,11 @@ public static class VendorProductWorkspaceEndpoints
             .RequireAuthorization(Auth)
             .WithTags(Tag)
             .WithName("VendorDeleteProductWorkspaceMedia");
+
+        app.MapPost("/api/v1/vendor/collections", CreateVendorCollection)
+            .RequireAuthorization("VendorOrAdmin")
+            .WithTags(Tag)
+            .WithName("VendorCreateCollection");
     }
 
     private static string? PortalUserId(ClaimsPrincipal user) =>
@@ -626,6 +631,68 @@ public static class VendorProductWorkspaceEndpoints
         !await db.Products.AnyAsync(
             p => p.TenantId == tenantId && p.Slug == slug && p.Id != productId,
             ct);
+
+    private static async Task<IResult> CreateVendorCollection(
+        CreateCollectionBody body,
+        HttpRequest request,
+        ITenantContext tenantContext,
+        CommerceDbContext db,
+        AuditLogWriter audit,
+        CancellationToken ct)
+    {
+        var tenantFail = await TenantGate.RequireTenantAsync(request.HttpContext, tenantContext, audit, ct);
+        if (tenantFail is not null)
+            return tenantFail;
+        var tenantId = request.ResolveTenantId(tenantContext)!;
+
+        var title = (body.Title ?? "").Trim();
+        if (title.Length == 0)
+            return Results.BadRequest(new { error = "Collection title is required." });
+        if (title.Length > 256)
+            title = title[..256];
+
+        var rawSlug = string.IsNullOrWhiteSpace(body.Slug) ? title : body.Slug.Trim();
+        var baseSlug = System.Text.RegularExpressions.Regex
+            .Replace(rawSlug.ToLowerInvariant(), @"[^a-z0-9]+", "-")
+            .Trim('-');
+        if (baseSlug.Length == 0)
+            baseSlug = "collection";
+        if (baseSlug.Length > 110)
+            baseSlug = baseSlug[..110];
+
+        var slug = baseSlug;
+        if (await db.Collections.AsNoTracking().AnyAsync(c => c.TenantId == tenantId && c.Slug == slug, ct))
+        {
+            slug = $"{baseSlug}-{Guid.NewGuid().ToString("N")[..4]}";
+        }
+
+        var entity = new Collection
+        {
+            Id = "col_" + Guid.NewGuid().ToString("N")[..10],
+            TenantId = tenantId,
+            Slug = slug,
+            Title = title,
+            Channel = string.IsNullOrWhiteSpace(body.Channel) ? null : body.Channel.Trim()[..Math.Min(32, body.Channel.Trim().Length)]
+        };
+
+        db.Collections.Add(entity);
+        await db.SaveChangesAsync(ct);
+
+        return Results.Created($"/api/v1/catalog/collections/{entity.Id}", new
+        {
+            entity.Id,
+            entity.Slug,
+            entity.Title,
+            entity.Channel
+        });
+    }
+
+    public sealed class CreateCollectionBody
+    {
+        public string? Title { get; set; }
+        public string? Slug { get; set; }
+        public string? Channel { get; set; }
+    }
 
     public sealed class WorkspacePutBody
     {

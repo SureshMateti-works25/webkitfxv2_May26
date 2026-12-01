@@ -5,7 +5,11 @@ import type { AuthState } from "../auth/AuthContext.js";
 import { useCart } from "../cart/CartContext.js";
 import type { ShellConfig, ShellNavItem } from "../config/shell.types.js";
 import { ENTERPRISE_SAREE_DEPARTMENTS } from "../config/sareeTaxonomy.js";
-import { listCatalogProducts } from "../lib/commerceApi.js";
+import {
+  listCatalogCollections,
+  listCatalogProducts,
+  type CatalogCollectionItem,
+} from "../lib/commerceApi.js";
 
 const BOUTIQUES_DEPT_ID = "boutiques-collections";
 
@@ -17,6 +21,7 @@ const CURATED_COLLECTION_LINKS: { label: string; to: string; sub: string }[] = [
 ];
 
 let cachedBoutiqueCodes: string[] | null = null;
+let cachedCollections: CatalogCollectionItem[] | null = null;
 
 type JsonHeaderProps = {
   shell: ShellConfig;
@@ -62,6 +67,7 @@ export function JsonHeader({
   const [profileOpen, setProfileOpen] = useState(false);
   const [openDeptId, setOpenDeptId] = useState<string | null>(null);
   const [boutiqueCodes, setBoutiqueCodes] = useState<string[]>(() => cachedBoutiqueCodes ?? []);
+  const [collections, setCollections] = useState<CatalogCollectionItem[]>(() => cachedCollections ?? []);
   const activeDept = useMemo(
     () => ENTERPRISE_SAREE_DEPARTMENTS.find((d) => d.id === openDeptId) ?? null,
     [openDeptId]
@@ -143,6 +149,33 @@ export function JsonHeader({
       });
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCols = () => {
+      void listCatalogCollections()
+        .then((rows) => {
+          if (cancelled) return;
+          cachedCollections = rows;
+          setCollections(rows);
+        })
+        .catch(() => {
+          // Ignore transient collection fetch errors
+        });
+    };
+    if (cachedCollections === null) {
+      loadCols();
+    }
+    const onUpdated = () => {
+      cachedCollections = null;
+      loadCols();
+    };
+    window.addEventListener("nistta:collections-updated", onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("nistta:collections-updated", onUpdated);
     };
   }, []);
 
@@ -497,7 +530,28 @@ export function JsonHeader({
                 </div>
 
                 <div className="shell-subnav__dropdown-grid">
-                  {boutiqueCodes.slice(0, 6).map((code, idx) => (
+                  {collections.slice(0, 6).map((col, idx) => (
+                    <NavLink
+                      key={`col-${col.id}`}
+                      to={`/search?collection=${encodeURIComponent(col.slug)}`}
+                      className={({ isActive }) =>
+                        ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                      onClick={() => setOpenDeptId(null)}
+                    >
+                      <div className="shell-subnav__dropdown-item-left">
+                        <span className="shell-subnav__dropdown-num">C{idx + 1}</span>
+                        <div className="shell-subnav__dropdown-item-info">
+                          <span className="shell-subnav__dropdown-item-label">{col.title}</span>
+                          <span className="shell-subnav__dropdown-item-sub">Curated collection</span>
+                        </div>
+                      </div>
+                      <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
+                    </NavLink>
+                  ))}
+                  {boutiqueCodes.slice(0, 4).map((code, idx) => (
                     <NavLink
                       key={`boutique-${code}`}
                       to={`/boutique/${encodeURIComponent(code)}`}
@@ -520,7 +574,7 @@ export function JsonHeader({
                   ))}
                   {CURATED_COLLECTION_LINKS.slice(
                     0,
-                    Math.max(2, 6 - Math.min(6, boutiqueCodes.length))
+                    Math.max(1, 6 - Math.min(6, collections.length + boutiqueCodes.length))
                   ).map((col, idx) => (
                     <NavLink
                       key={col.to}
@@ -605,7 +659,19 @@ export function JsonHeader({
                 >
                   All Boutiques
                 </NavLink>
-                {boutiqueCodes.slice(0, 5).map((code) => (
+                {collections.slice(0, 5).map((col) => (
+                  <NavLink
+                    key={`mobile-col-${col.id}`}
+                    to={`/search?collection=${encodeURIComponent(col.slug)}`}
+                    className={({ isActive }) =>
+                      ["shell-mobile-nav__dept-link", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
+                    }
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {col.title}
+                  </NavLink>
+                ))}
+                {boutiqueCodes.slice(0, 4).map((code) => (
                   <NavLink
                     key={`mobile-boutique-${code}`}
                     to={`/boutique/${encodeURIComponent(code)}`}

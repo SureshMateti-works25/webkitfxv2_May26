@@ -1480,6 +1480,51 @@ export async function putVendorProductWorkspace(
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
 }
 
+export type CatalogCollectionItem = {
+  id: string;
+  slug: string;
+  title: string;
+  channel?: string | null;
+};
+
+export async function listCatalogCollections(): Promise<CatalogCollectionItem[]> {
+  const res = await fetch(`${BASE}/api/v1/catalog/collections`, {
+    cache: "no-store",
+    headers: commerceTenantHeaders(),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const raw = (await res.json()) as unknown;
+  if (!Array.isArray(raw)) return [];
+  return raw.map((row: unknown) => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: String(r.id ?? r.Id ?? ""),
+      slug: String(r.slug ?? r.Slug ?? ""),
+      title: String(r.title ?? r.Title ?? ""),
+      channel: optionalStringField(r, "channel", "Channel"),
+    };
+  });
+}
+
+export async function createVendorCollection(
+  accessToken: string,
+  input: { title: string; slug?: string; channel?: string }
+): Promise<CatalogCollectionItem> {
+  const res = await fetch(`${BASE}/api/v1/vendor/collections`, {
+    method: "POST",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const r = (await res.json()) as Record<string, unknown>;
+  return {
+    id: String(r.id ?? r.Id ?? ""),
+    slug: String(r.slug ?? r.Slug ?? ""),
+    title: String(r.title ?? r.Title ?? ""),
+    channel: optionalStringField(r, "channel", "Channel"),
+  };
+}
+
 /** Removes one gallery / variant image link from the product (does not delete the blob if reused elsewhere). */
 export async function deleteVendorProductWorkspaceMedia(
   accessToken: string,
