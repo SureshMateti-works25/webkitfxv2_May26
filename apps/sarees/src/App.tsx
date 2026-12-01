@@ -28,6 +28,7 @@ import { VendorProductStorefrontPage } from "./pages/VendorProductStorefrontPage
 import { LookupAdminPage } from "./pages/LookupAdminPage.js";
 import { StorefrontSponsoredAdsAdminPage } from "./pages/StorefrontSponsoredAdsAdminPage.js";
 import { AdminPortalUsersPage } from "./pages/AdminPortalUsersPage.js";
+import { BoutiquePage } from "./pages/BoutiquePage.js";
 import { SearchPage } from "./pages/SearchPage.js";
 import { DevApiPing } from "./dev/DevApiPing.js";
 
@@ -44,6 +45,8 @@ export function App() {
             <Route element={<AppChrome />}>
               <Route path="/" element={<HomePage />} />
               <Route path="/explore" element={<ExplorePage />} />
+              <Route path="/boutique" element={<BoutiquePage />} />
+              <Route path="/boutique/:vendorKey" element={<BoutiquePage />} />
               <Route path="/browse/:categorySlug" element={<CategoryBrowsePage />} />
               <Route path="/p/:productSlug" element={<ProductDetailPage />} />
               <Route path="/productDetail/:productKey" element={<ProductDetailPage />} />

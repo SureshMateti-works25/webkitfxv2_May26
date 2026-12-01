@@ -5,6 +5,18 @@ import type { AuthState } from "../auth/AuthContext.js";
 import { useCart } from "../cart/CartContext.js";
 import type { ShellConfig, ShellNavItem } from "../config/shell.types.js";
 import { ENTERPRISE_SAREE_DEPARTMENTS } from "../config/sareeTaxonomy.js";
+import { listCatalogProducts } from "../lib/commerceApi.js";
+
+const BOUTIQUES_DEPT_ID = "boutiques-collections";
+
+const CURATED_COLLECTION_LINKS: { label: string; to: string; sub: string }[] = [
+  { label: "All Boutiques Directory", to: "/boutique", sub: "Browse by studio" },
+  { label: "Bridal Heritage", to: "/browse/bridal-heritage", sub: "Wedding edit" },
+  { label: "Festive Celebrations", to: "/browse/festive", sub: "Seasonal edit" },
+  { label: "Pure Handlooms", to: "/browse/handlooms", sub: "Artisan weaves" },
+];
+
+let cachedBoutiqueCodes: string[] | null = null;
 
 type JsonHeaderProps = {
   shell: ShellConfig;
@@ -49,10 +61,12 @@ export function JsonHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [openDeptId, setOpenDeptId] = useState<string | null>(null);
+  const [boutiqueCodes, setBoutiqueCodes] = useState<string[]>(() => cachedBoutiqueCodes ?? []);
   const activeDept = useMemo(
     () => ENTERPRISE_SAREE_DEPARTMENTS.find((d) => d.id === openDeptId) ?? null,
     [openDeptId]
   );
+  const isBoutiquesOpen = openDeptId === BOUTIQUES_DEPT_ID;
   const profileWrapRef = useRef<HTMLDivElement>(null);
   const subnavWrapRef = useRef<HTMLElement>(null);
   const labels = shell.header.sessionLabels;
@@ -105,6 +119,32 @@ export function JsonHeader({
   useEffect(() => {
     setOpenDeptId(null);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (cachedBoutiqueCodes !== null) return;
+    let cancelled = false;
+    void listCatalogProducts({ page: 1, pageSize: 48, sort: "published_desc" })
+      .then((res) => {
+        if (cancelled) return;
+        const seen = new Set<string>();
+        const list: string[] = [];
+        for (const item of res.items) {
+          const code = item.vendorCode?.trim();
+          if (code && !seen.has(code)) {
+            seen.add(code);
+            list.push(code);
+          }
+        }
+        cachedBoutiqueCodes = list;
+        setBoutiqueCodes(list);
+      })
+      .catch(() => {
+        // Ignore transient nav fetch errors; curated links still show.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!openDeptId) return;
@@ -319,6 +359,43 @@ export function JsonHeader({
               );
             })}
 
+            <div
+              className="shell-subnav__group"
+              onMouseEnter={() => handleDeptMouseEnter(BOUTIQUES_DEPT_ID)}
+            >
+              <button
+                type="button"
+                className={`shell-subnav__link shell-subnav__dept-btn${isBoutiquesOpen ? " shell-subnav__link--active" : ""}`}
+                aria-expanded={isBoutiquesOpen}
+                aria-haspopup="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  const isTouch = typeof window !== "undefined" && !window.matchMedia("(hover: hover)").matches;
+                  if (isTouch) {
+                    setOpenDeptId((cur) => (cur === BOUTIQUES_DEPT_ID ? null : BOUTIQUES_DEPT_ID));
+                  } else {
+                    setOpenDeptId(BOUTIQUES_DEPT_ID);
+                  }
+                }}
+              >
+                <span>Boutiques &amp; Collections</span>
+                <svg
+                  className={`shell-subnav__caret${isBoutiquesOpen ? " shell-subnav__caret--open" : ""}`}
+                  width="10"
+                  height="6"
+                  viewBox="0 0 10 6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m1 1 4 4 4-4" />
+                </svg>
+              </button>
+            </div>
+
             <NavLink
               to="/search"
               end
@@ -393,6 +470,81 @@ export function JsonHeader({
                 </div>
               </div>
             </div>
+          ) : isBoutiquesOpen ? (
+            <div
+              className="shell-subnav__dropdown-panel"
+              role="region"
+              aria-label="Boutiques and Collections"
+            >
+              <div className="shell-subnav__dropdown-container">
+                <div className="shell-subnav__dropdown-header">
+                  <div className="shell-subnav__dropdown-meta">
+                    <span className="shell-subnav__dropdown-badge">Curated</span>
+                    <strong className="shell-subnav__dropdown-title">Boutiques &amp; Collections</strong>
+                    <span className="shell-subnav__dropdown-desc">
+                      Shop all sarees grouped by verified partner boutique or seasonal edit.
+                    </span>
+                  </div>
+                  <NavLink
+                    to="/boutique"
+                    className="shell-subnav__dropdown-view-all"
+                    onClick={() => setOpenDeptId(null)}
+                  >
+                    <span className="shell-subnav__view-all-desktop">View all Boutiques</span>
+                    <span className="shell-subnav__view-all-mobile">All Boutiques</span>
+                    <span aria-hidden="true">→</span>
+                  </NavLink>
+                </div>
+
+                <div className="shell-subnav__dropdown-grid">
+                  {boutiqueCodes.slice(0, 6).map((code, idx) => (
+                    <NavLink
+                      key={`boutique-${code}`}
+                      to={`/boutique/${encodeURIComponent(code)}`}
+                      className={({ isActive }) =>
+                        ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                      onClick={() => setOpenDeptId(null)}
+                    >
+                      <div className="shell-subnav__dropdown-item-left">
+                        <span className="shell-subnav__dropdown-num">B{idx + 1}</span>
+                        <div className="shell-subnav__dropdown-item-info">
+                          <span className="shell-subnav__dropdown-item-label">{code}</span>
+                          <span className="shell-subnav__dropdown-item-sub">Verified boutique</span>
+                        </div>
+                      </div>
+                      <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
+                    </NavLink>
+                  ))}
+                  {CURATED_COLLECTION_LINKS.slice(
+                    0,
+                    Math.max(2, 6 - Math.min(6, boutiqueCodes.length))
+                  ).map((col, idx) => (
+                    <NavLink
+                      key={col.to}
+                      to={col.to}
+                      className={({ isActive }) =>
+                        ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
+                          .filter(Boolean)
+                          .join(" ")
+                      }
+                      onClick={() => setOpenDeptId(null)}
+                    >
+                      <div className="shell-subnav__dropdown-item-left">
+                        <span className="shell-subnav__dropdown-num">0{idx + 1}</span>
+                        <div className="shell-subnav__dropdown-item-info">
+                          <span className="shell-subnav__dropdown-item-label">{col.label}</span>
+                          <span className="shell-subnav__dropdown-item-sub">{col.sub}</span>
+                        </div>
+                      </div>
+                      <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            </div>
           ) : null}
         </nav>
       ) : null}
@@ -438,6 +590,35 @@ export function JsonHeader({
                 </div>
               </div>
             ))}
+
+            <div className="shell-mobile-nav__dept-group">
+              <div className="shell-mobile-nav__dept-header">
+                <span className="shell-mobile-nav__dept-name">Boutiques &amp; Collections</span>
+              </div>
+              <div className="shell-mobile-nav__dept-grid">
+                <NavLink
+                  to="/boutique"
+                  className={({ isActive }) =>
+                    ["shell-mobile-nav__dept-link", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
+                  }
+                  onClick={() => setMobileOpen(false)}
+                >
+                  All Boutiques
+                </NavLink>
+                {boutiqueCodes.slice(0, 5).map((code) => (
+                  <NavLink
+                    key={`mobile-boutique-${code}`}
+                    to={`/boutique/${encodeURIComponent(code)}`}
+                    className={({ isActive }) =>
+                      ["shell-mobile-nav__dept-link", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
+                    }
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    {code}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
           </div>
 
           {auth.status === "signedIn" ? (

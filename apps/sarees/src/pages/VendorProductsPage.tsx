@@ -77,6 +77,14 @@ export function VendorProductsPage() {
           </p>
         </div>
         <div className="vendor-products-page__header-actions">
+          {items?.find((p) => p.vendorCode?.trim())?.vendorCode ? (
+            <Link
+              to={`/boutique/${encodeURIComponent(items.find((p) => p.vendorCode?.trim())!.vendorCode!.trim())}`}
+              className="shell-btn shell-btn--outline"
+            >
+              My boutique
+            </Link>
+          ) : null}
           <Link to="/vendor/orders" className="shell-btn shell-btn--secondary">
             Orders
           </Link>

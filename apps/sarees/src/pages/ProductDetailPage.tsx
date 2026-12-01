@@ -336,7 +336,17 @@ export function ProductDetailPage() {
           {screen.sections.includes("title") ? (
             <h1 className="pdp-page__title pdp-page__title--hero">{product.titleDisplay}</h1>
           ) : null}
-          {vendorName ? <p className="pdp-page__vendor-name">{vendorName}</p> : null}
+          {vendorName || product.vendorCode?.trim() ? (
+            <p className="pdp-page__vendor-name">
+              <Link
+                to={`/boutique/${encodeURIComponent((product.vendorCode ?? vendorName ?? "").trim())}`}
+                className="pdp-page__vendor-link"
+              >
+                <span>{vendorName || product.vendorCode?.trim()}</span>
+                <span className="pdp-page__vendor-link-cta">View boutique →</span>
+              </Link>
+            </p>
+          ) : null}
           {screen.sections.includes("prices") || (screen.sections.includes("addToCart") && showConsumerCart) ? (
             <div className="pdp-page__prices-cart-block">
               <div className="pdp-page__prices-cart-row">
