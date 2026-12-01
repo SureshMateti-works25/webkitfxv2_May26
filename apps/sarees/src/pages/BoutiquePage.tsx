@@ -226,7 +226,7 @@ export function BoutiquePage() {
       ) : null}
 
       {items && items.length > 0 ? (
-        <div className="catalog-grid">
+        <div className="boutique-sarees-grid">
           {items.map((product) => (
             <CatalogGridProductCard key={product.id} product={product} skin="storefront" />
           ))}
