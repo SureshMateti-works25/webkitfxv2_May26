@@ -6,6 +6,7 @@ import {
   uploadVendorProductMedia,
   type VendorWorkspaceSku,
 } from "../lib/commerceApi.js";
+import { optimizeImageForUpload } from "../lib/optimizeImageFile.js";
 
 const CREATE_NEW_SKU = "__create__";
 
@@ -83,11 +84,14 @@ export function BulkColorMediaUploader({
   onUploaded,
 }: BulkColorMediaUploaderProps) {
   const datalistId = useId();
+  const fileInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const rowsRef = useRef<StagedColorRow[]>([]);
   const [batchRole, setBatchRole] = useState("front");
   const [rows, setRows] = useState<StagedColorRow[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   rowsRef.current = rows;
 
@@ -115,6 +119,7 @@ export function BulkColorMediaUploader({
 
   const addFiles = (files: File[]) => {
     if (files.length === 0) return;
+    setLocalError(null);
     onError(null);
     const additions: StagedColorRow[] = files.map((file, i) => {
       const derived = deriveSkuCodeFromFilename(file.name);
@@ -154,6 +159,7 @@ export function BulkColorMediaUploader({
 
   const onUploadAll = async () => {
     if (isBusy || rows.length === 0 || !productId || !token) return;
+    setLocalError(null);
     onError(null);
 
     const role = batchRole.trim() || "front";
@@ -169,7 +175,9 @@ export function BulkColorMediaUploader({
       if (row.targetSkuId !== CREATE_NEW_SKU) continue;
       const code = row.newSkuCode.trim();
       if (!code) {
-        onError(`Enter a SKU code for "${row.file.name}" or choose an existing variant.`);
+        const msg = `Enter a SKU code for "${row.file.name}" or choose an existing variant.`;
+        setLocalError(msg);
+        onError(msg);
         return;
       }
       const lc = code.toLowerCase();
@@ -180,10 +188,12 @@ export function BulkColorMediaUploader({
     }
 
     setUploading(true);
+    setUploadProgress("Preparing…");
     const uploadedUids = new Set<string>();
     try {
       let codeToSkuId = new Map(existingByCodeLc);
       if (newSkuCodesToCreate.length > 0) {
+        setUploadProgress(`Creating ${newSkuCodesToCreate.length} colour SKU(s)…`);
         await putVendorProductWorkspace(token, productId, {
           skus: [
             ...savedSkus.map((r) => ({
@@ -210,7 +220,9 @@ export function BulkColorMediaUploader({
         }
       }
 
-      for (const row of rows) {
+      for (let idx = 0; idx < rows.length; idx++) {
+        const row = rows[idx]!;
+        setUploadProgress(`Uploading ${idx + 1} of ${rows.length}…`);
         const skuId =
           row.targetSkuId !== CREATE_NEW_SKU
             ? row.targetSkuId
@@ -218,7 +230,8 @@ export function BulkColorMediaUploader({
         if (!skuId) {
           throw new Error(`Could not resolve SKU for "${row.file.name}".`);
         }
-        await uploadVendorProductMedia(token, productId, row.file, { role, skuId });
+        const preparedFile = await optimizeImageForUpload(row.file);
+        await uploadVendorProductMedia(token, productId, preparedFile, { role, skuId });
         uploadedUids.add(row.uid);
       }
 
@@ -241,9 +254,12 @@ export function BulkColorMediaUploader({
           `Uploaded ${uploadedUids.size} colour ${uploadedUids.size === 1 ? "image" : "images"} before an error stopped the batch.`
         );
       }
-      onError(formatCommerceApiError(err));
+      const msg = formatCommerceApiError(err);
+      setLocalError(msg);
+      onError(msg);
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -277,6 +293,7 @@ export function BulkColorMediaUploader({
 
       <div className="vendor-media-upload__actions">
         <input
+          id={fileInputId}
           ref={fileInputRef}
           type="file"
           accept="image/*"
@@ -289,14 +306,12 @@ export function BulkColorMediaUploader({
             addFiles(picked);
           }}
         />
-        <button
-          type="button"
-          className="shell-btn shell-btn--outline"
-          disabled={isBusy || !productId}
-          onClick={() => fileInputRef.current?.click()}
+        <label
+          htmlFor={fileInputId}
+          className={`shell-btn shell-btn--outline${isBusy || !productId ? " shell-btn--disabled" : ""}`}
         >
           Choose colour images (all at once)
-        </button>
+        </label>
         {rows.length > 0 ? (
           <>
             <button
@@ -306,7 +321,7 @@ export function BulkColorMediaUploader({
               onClick={() => void onUploadAll()}
             >
               {uploading
-                ? "Uploading batch…"
+                ? uploadProgress || "Uploading batch…"
                 : `Upload ${rows.length} colour ${rows.length === 1 ? "image" : "images"}`}
             </button>
             <button
@@ -329,6 +344,12 @@ export function BulkColorMediaUploader({
           </>
         ) : null}
       </div>
+
+      {localError ? (
+        <p role="alert" className="vendor-products-page__error" style={{ marginTop: "0.75rem" }}>
+          {localError}
+        </p>
+      ) : null}
 
       {(() => {
         if (rows.length <= 1) return null;
@@ -382,15 +403,15 @@ export function BulkColorMediaUploader({
             <tbody>
               {rows.map((row) => (
                 <tr key={row.uid}>
-                  <td>
+                  <td data-label="Image">
                     <img
                       src={row.previewUrl}
                       alt=""
                       className="vendor-media-bulk-thumb"
                     />
                   </td>
-                  <td className="vendor-media-bulk-filename">{row.file.name}</td>
-                  <td>
+                  <td data-label="File" className="vendor-media-bulk-filename">{row.file.name}</td>
+                  <td data-label="Target variant / SKU">
                     <select
                       aria-label={`Target SKU for ${row.file.name}`}
                       value={row.targetSkuId}
@@ -407,7 +428,7 @@ export function BulkColorMediaUploader({
                       ))}
                     </select>
                   </td>
-                  <td>
+                  <td data-label="New SKU code">
                     {row.targetSkuId === CREATE_NEW_SKU ? (
                       <input
                         aria-label={`New SKU code for ${row.file.name}`}
@@ -424,7 +445,7 @@ export function BulkColorMediaUploader({
                       </span>
                     )}
                   </td>
-                  <td>
+                  <td className="vendor-media-bulk-actions-cell">
                     <button
                       type="button"
                       className="vendor-media-card__remove"

@@ -26,6 +26,7 @@ import {
   vendorProductCoreFormWithResolvedLookups,
 } from "../lib/buildVendorProductCoreForm.js";
 import { fetchSareesVendorProductCoreLookups } from "../lib/fetchSareesVendorProductCoreLookups.js";
+import { optimizeImageForUpload } from "../lib/optimizeImageFile.js";
 import type { ResolvedLookupSelectPatch } from "../lib/lookupFormBindings.js";
 import {
   vendorProductCollectionsForm,
@@ -805,6 +806,7 @@ export function VendorProductEditPage() {
               </div>
               <div className="vendor-media-upload__actions">
                 <input
+                  id="vendor-single-media-upload"
                   ref={mediaFileInputRef}
                   type="file"
                   accept="image/*"
@@ -827,7 +829,8 @@ export function VendorProductEditPage() {
                         const role = mediaRole.trim() || "gallery";
                         const sku = mediaSkuId.trim() || undefined;
                         for (const file of picked) {
-                          await uploadVendorProductMedia(token, productId, file, {
+                          const preparedFile = await optimizeImageForUpload(file);
+                          await uploadVendorProductMedia(token, productId, preparedFile, {
                             role,
                             skuId: sku,
                           });
@@ -846,14 +849,12 @@ export function VendorProductEditPage() {
                     })();
                   }}
                 />
-                <button
-                  type="button"
-                  className="shell-btn shell-btn--primary"
-                  disabled={mediaUploading || !productId}
-                  onClick={() => mediaFileInputRef.current?.click()}
+                <label
+                  htmlFor="vendor-single-media-upload"
+                  className={`shell-btn shell-btn--primary${mediaUploading || !productId ? " shell-btn--disabled" : ""}`}
                 >
                   {mediaUploading ? "Uploading…" : "Choose image(s) to upload"}
-                </button>
+                </label>
               </div>
             </div>
 
