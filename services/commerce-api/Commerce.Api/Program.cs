@@ -453,6 +453,7 @@ app.MapAdminPortalV1();
 app.MapLookupsV1();
 app.MapVendorProductsV1();
 app.MapVendorProductWorkspaceV1();
+app.MapWhatsAppIngestionV1();
 app.MapShopperCartV1();
 app.MapStorefrontCheckoutV1();
 app.MapStorefrontOrderManagementV1();

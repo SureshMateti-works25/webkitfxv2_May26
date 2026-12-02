@@ -28,6 +28,8 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
     public DbSet<StorefrontSponsoredProduct> StorefrontSponsoredProducts => Set<StorefrontSponsoredProduct>();
     public DbSet<ShopperCart> ShopperCarts => Set<ShopperCart>();
     public DbSet<ShopperCartLine> ShopperCartLines => Set<ShopperCartLine>();
+    public DbSet<WhatsAppIngestionSource> WhatsAppIngestionSources => Set<WhatsAppIngestionSource>();
+    public DbSet<WhatsAppIngestionLog> WhatsAppIngestionLogs => Set<WhatsAppIngestionLog>();
     public DbSet<ShopperProductView> ShopperProductViews => Set<ShopperProductView>();
     public DbSet<StorefrontOrder> StorefrontOrders => Set<StorefrontOrder>();
     public DbSet<StorefrontOrderLine> StorefrontOrderLines => Set<StorefrontOrderLine>();
@@ -413,6 +415,39 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
             e.HasIndex(x => x.OccurredAt);
             e.HasIndex(x => new { x.TenantId, x.OccurredAt });
             e.HasIndex(x => new { x.Action, x.OccurredAt });
+        });
+
+        modelBuilder.Entity<WhatsAppIngestionSource>(e =>
+        {
+            e.ToTable("whatsapp_ingestion_sources");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.TenantId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.Label).HasMaxLength(160).IsRequired();
+            e.Property(x => x.SourceType).HasMaxLength(32).IsRequired();
+            e.Property(x => x.SourceKey).HasMaxLength(160).IsRequired();
+            e.Property(x => x.VendorPortalUserId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.DefaultCategoryId).HasMaxLength(64);
+            e.Property(x => x.DefaultStatus).HasMaxLength(32).IsRequired();
+            e.Property(x => x.PriceMarkupPercent).HasPrecision(6, 2);
+            e.HasIndex(x => new { x.TenantId, x.SourceType, x.SourceKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<WhatsAppIngestionLog>(e =>
+        {
+            e.ToTable("whatsapp_ingestion_logs");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.TenantId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.SourceId).HasMaxLength(64);
+            e.Property(x => x.SourceType).HasMaxLength(32).IsRequired();
+            e.Property(x => x.SourceKey).HasMaxLength(160).IsRequired();
+            e.Property(x => x.SenderPhone).HasMaxLength(64);
+            e.Property(x => x.ProductId).HasMaxLength(64);
+            e.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            e.Property(x => x.ParsedTitle).HasMaxLength(512);
+            e.Property(x => x.ErrorMessage).HasMaxLength(1024);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
         });
     }
 }

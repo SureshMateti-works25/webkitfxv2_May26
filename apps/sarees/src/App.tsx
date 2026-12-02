@@ -28,6 +28,7 @@ import { VendorProductStorefrontPage } from "./pages/VendorProductStorefrontPage
 import { LookupAdminPage } from "./pages/LookupAdminPage.js";
 import { StorefrontSponsoredAdsAdminPage } from "./pages/StorefrontSponsoredAdsAdminPage.js";
 import { AdminPortalUsersPage } from "./pages/AdminPortalUsersPage.js";
+import { AdminWhatsAppIngestionPage } from "./pages/AdminWhatsAppIngestionPage.js";
 import { BoutiquePage } from "./pages/BoutiquePage.js";
 import { SearchPage } from "./pages/SearchPage.js";
 import { DevApiPing } from "./dev/DevApiPing.js";
@@ -71,6 +72,7 @@ export function App() {
               <Route path="/admin/vendors" element={<AdminPortalUsersPage directory="vendors" />} />
               <Route path="/admin/shoppers" element={<AdminPortalUsersPage directory="shoppers" />} />
               <Route path="/admin/orders" element={<AdminOrdersPage />} />
+              <Route path="/admin/whatsapp-ingestion" element={<AdminWhatsAppIngestionPage />} />
               <Route path="/favourites" element={<FavouritesPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/orders/track" element={<OrderTrackingPage />} />

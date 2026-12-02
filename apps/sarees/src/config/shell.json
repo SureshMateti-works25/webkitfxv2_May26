@@ -148,7 +148,8 @@
         { "label": "Shoppers", "path": "/admin/shoppers" },
         { "label": "Orders", "path": "/admin/orders" },
         { "label": "Admin lookups mgt", "path": "/admin/lookups" },
-        { "label": "Storefront sponsored ads", "path": "/admin/storefront-ads" }
+        { "label": "Storefront sponsored ads", "path": "/admin/storefront-ads" },
+        { "label": "WhatsApp ingestion", "path": "/admin/whatsapp-ingestion" }
       ]
     },
     "menu": [

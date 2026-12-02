@@ -1662,3 +1662,115 @@ export function formatCommerceApiError(error: unknown): string {
   if (error instanceof Error) return error.message;
   return "Something went wrong. Please try again.";
 }
+
+export interface WhatsAppIngestionSource {
+  id: string;
+  label: string;
+  sourceType: "group" | "direct_sender";
+  sourceKey: string;
+  vendorPortalUserId: string;
+  defaultCategoryId?: string | null;
+  defaultStatus: "draft" | "active";
+  priceMarkupFlatMinor: number;
+  priceMarkupPercent: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WhatsAppIngestionLog {
+  id: string;
+  sourceId?: string | null;
+  sourceType: string;
+  sourceKey: string;
+  senderPhone?: string | null;
+  rawText?: string | null;
+  mediaCount: number;
+  productId?: string | null;
+  status: string;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+export async function listWhatsAppSources(accessToken: string): Promise<WhatsAppIngestionSource[]> {
+  const res = await fetch(`${BASE}/api/v1/admin/whatsapp-sources`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const data = (await res.json()) as WhatsAppIngestionSource[];
+  return Array.isArray(data) ? data : [];
+}
+
+export async function upsertWhatsAppSource(
+  accessToken: string,
+  body: {
+    id?: string;
+    label: string;
+    sourceType: "group" | "direct_sender";
+    sourceKey: string;
+    vendorPortalUserId: string;
+    defaultCategoryId?: string | null;
+    defaultStatus: "draft" | "active";
+    priceMarkupFlatMinor: number;
+    priceMarkupPercent: number;
+    enabled: boolean;
+  }
+): Promise<WhatsAppIngestionSource> {
+  const res = await fetch(`${BASE}/api/v1/admin/whatsapp-sources`, {
+    method: "POST",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as WhatsAppIngestionSource;
+}
+
+export async function deleteWhatsAppSource(accessToken: string, id: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/v1/admin/whatsapp-sources/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+}
+
+export async function listWhatsAppLogs(accessToken: string): Promise<WhatsAppIngestionLog[]> {
+  const res = await fetch(`${BASE}/api/v1/admin/whatsapp-logs`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  const data = (await res.json()) as WhatsAppIngestionLog[];
+  return Array.isArray(data) ? data : [];
+}
+
+export async function testWhatsAppIngest(
+  accessToken: string,
+  payload: {
+    sourceType: "group" | "direct_sender";
+    sourceKey: string;
+    senderPhone?: string;
+    text: string;
+    files: File[];
+  }
+): Promise<{ status: string; productId?: string; slug?: string; title?: string; error?: string }> {
+  const form = new FormData();
+  form.append("sourceType", payload.sourceType);
+  form.append("sourceKey", payload.sourceKey);
+  if (payload.senderPhone) form.append("senderPhone", payload.senderPhone);
+  form.append("text", payload.text);
+  for (const file of payload.files) {
+    form.append("files", file);
+  }
+  const res = await fetch(`${BASE}/api/v1/webhooks/whatsapp/ingest`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: form,
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as {
+    status: string;
+    productId?: string;
+    slug?: string;
+    title?: string;
+    error?: string;
+  };
+}
