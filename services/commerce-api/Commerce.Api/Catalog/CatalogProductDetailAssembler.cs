@@ -183,13 +183,14 @@ public static class CatalogProductDetailAssembler
         }
 
         (string? BusinessName, string? OutletCode) vendorProfile = default;
+        string? vendorProfileJson = null;
         if (!string.IsNullOrWhiteSpace(row.VendorPortalUserId))
         {
-            var profileJson = await db.PortalUsers.AsNoTracking()
+            vendorProfileJson = await db.PortalUsers.AsNoTracking()
                 .Where(u => u.TenantId == tenantId && u.Id == row.VendorPortalUserId)
                 .Select(u => u.ProfileJson)
                 .FirstOrDefaultAsync(ct);
-            vendorProfile = CommerceVendorDisplayReader.ResolveFromProfile(profileJson);
+            vendorProfile = CommerceVendorDisplayReader.ResolveFromProfile(vendorProfileJson);
         }
 
         var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(row.CommerceJson, null)
@@ -198,6 +199,7 @@ public static class CatalogProductDetailAssembler
         var vendorDisplayName = CommerceVendorDisplayReader.ResolveVendorDisplayName(row.CommerceJson)
             ?? vendorProfile.BusinessName
             ?? vendorProfile.OutletCode;
+        var vendorWhatsappDigits = CommerceVendorDisplayReader.ResolveWhatsappDigits(row.CommerceJson, vendorProfileJson);
 
         var now = DateTimeOffset.UtcNow;
         var f = CommercePricingCardReader.ReadCard(row.CommerceJson);
@@ -242,7 +244,8 @@ public static class CatalogProductDetailAssembler
             productSpec,
             storefrontSkus,
             description,
-            typeAttributes);
+            typeAttributes,
+            vendorWhatsappDigits);
     }
 
     private static (string? Description, IReadOnlyDictionary<string, string>? TypeAttributes) ReadDescriptionAndTypeAttributes(

@@ -112,11 +112,11 @@ export function VendorProductStorefrontPage() {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     return {
       enabled: waShell.enabled,
-      phoneDigits: waShell.phoneDigits,
+      phoneDigits: product.vendorWhatsappDigits?.trim() || waShell.phoneDigits,
       messageTemplate: waShell.messageTemplate,
       productTitle: product.titleDisplay,
       productUrl: publicProductUrl || (origin ? `${origin}/` : ""),
-      vendorCode: product.vendorCode,
+      vendorCode: product.vendorDisplayName?.trim() || product.vendorCode,
       skuLine,
     };
   }, [product, publicProductUrl, skuFocus.skuCode, skuFocus.skuId, waShell]);

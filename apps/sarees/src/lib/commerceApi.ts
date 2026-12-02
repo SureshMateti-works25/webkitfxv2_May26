@@ -537,6 +537,8 @@ export type CatalogProductDetail = CatalogProductCard & {
   description: string | null;
   /** Type-specific attribute map (`commerce.typeAttributes`, e.g. saree weave/zari/blouse specs). */
   typeAttributes: Record<string, string> | null;
+  /** Normalized WhatsApp digits for the owning vendor (falls back to shell config if absent). */
+  vendorWhatsappDigits?: string | null;
 };
 
 export type ProductEngagementComment = {
@@ -759,6 +761,7 @@ export function normalizeCatalogProductDetail(row: Record<string, unknown>): Cat
     skuGalleryFacets: normalizeSkuGalleryFacets(row.skuGalleryFacets ?? row.SkuGalleryFacets),
     description: optionalStringField(row, "description", "Description"),
     typeAttributes: normalizeTypeAttributes(row.typeAttributes ?? row.TypeAttributes),
+    vendorWhatsappDigits: optionalStringField(row, "vendorWhatsappDigits", "VendorWhatsappDigits"),
   };
 }
 

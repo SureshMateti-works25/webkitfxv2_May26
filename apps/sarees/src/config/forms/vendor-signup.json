@@ -28,6 +28,7 @@
           { "type": "field", "fieldId": "vendorSystemId" },
           { "type": "field", "fieldId": "vendorOutletCode" },
           { "type": "field", "fieldId": "businessName" },
+          { "type": "field", "fieldId": "whatsappPhone" },
           { "type": "field", "fieldId": "gstin" }
         ]
       },
@@ -154,6 +155,18 @@
       "props": { "placeholder": "Registered legal name" },
       "default": "",
       "rules": [{ "kind": "required" }]
+    },
+    "whatsappPhone": {
+      "binding": "vendor.registration.whatsappPhone",
+      "widget": "tel",
+      "label": "WhatsApp mobile (for customer enquiries)",
+      "description": "10-digit Indian mobile or with country code (e.g. 9876543210). Product enquiries are sent here.",
+      "props": { "placeholder": "e.g. 9876543210", "autoComplete": "tel" },
+      "default": "",
+      "rules": [
+        { "kind": "required" },
+        { "kind": "pattern", "regex": "^(?:\\+?91)?[6-9]\\d{9}$", "message": "Enter a valid 10-digit mobile number" }
+      ]
     },
     "gstin": {
       "binding": "vendor.registration.gstin",

@@ -61,7 +61,8 @@ public sealed record ProductDetailDto(
     ProductSpecDto? ProductSpec,
     IReadOnlyList<StorefrontSkuDto> StorefrontSkus,
     string? Description = null,
-    IReadOnlyDictionary<string, string>? TypeAttributes = null);
+    IReadOnlyDictionary<string, string>? TypeAttributes = null,
+    string? VendorWhatsappDigits = null);
 
 public sealed record ProductCommentDto(
     string Id,

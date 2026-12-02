@@ -212,11 +212,11 @@ export function ProductDetailPage() {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     return {
       enabled: waShell.enabled,
-      phoneDigits: waShell.phoneDigits,
+      phoneDigits: product.vendorWhatsappDigits?.trim() || waShell.phoneDigits,
       messageTemplate: waShell.messageTemplate,
       productTitle: product.titleDisplay,
       productUrl: productUrl || (origin ? `${origin}/` : ""),
-      vendorCode: product.vendorCode,
+      vendorCode: product.vendorDisplayName?.trim() || product.vendorCode,
       skuLine,
     };
   }, [product, productUrl, skuFocus.skuCode, skuFocus.skuId, waShell]);
