@@ -9,6 +9,7 @@ import {
 
 type BoutiqueGroup = {
   vendorCode: string;
+  displayName: string;
   count: number;
   previewImage: string | null;
 };
@@ -43,7 +44,9 @@ export function BoutiquePage() {
           if (cancelled) return;
           const targetLc = decodedVendor.toLowerCase();
           const matched = allRes.items.filter(
-            (p) => (p.vendorCode ?? "").trim().toLowerCase() === targetLc
+            (p) =>
+              (p.vendorCode ?? "").trim().toLowerCase() === targetLc ||
+              (p.vendorDisplayName ?? "").trim().toLowerCase() === targetLc
           );
           setItems(matched);
           setTotalCount(matched.length);
@@ -67,21 +70,31 @@ export function BoutiquePage() {
     for (const p of items) {
       const code = p.vendorCode?.trim();
       if (!code) continue;
+      const name = p.vendorDisplayName?.trim() || code;
       const existing = map.get(code);
       if (existing) {
         existing.count += 1;
+        if (existing.displayName === code && name !== code) {
+          existing.displayName = name;
+        }
         if (!existing.previewImage && p.heroStorageKey) {
           existing.previewImage = mediaAssetUrl(p.heroStorageKey);
         }
       } else {
         map.set(code, {
           vendorCode: code,
+          displayName: name,
           count: 1,
           previewImage: p.heroStorageKey ? mediaAssetUrl(p.heroStorageKey) : null,
         });
       }
     }
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [decodedVendor, items]);
+
+  const boutiqueTitle = useMemo(() => {
+    const firstNamed = items?.find((p) => p.vendorDisplayName?.trim())?.vendorDisplayName?.trim();
+    return firstNamed || decodedVendor;
   }, [decodedVendor, items]);
 
   const handleShare = async () => {
@@ -161,7 +174,7 @@ export function BoutiquePage() {
                 </div>
                 <div className="boutique-directory-card__body">
                   <span className="boutique-directory-card__badge">Verified Boutique</span>
-                  <h2 className="boutique-directory-card__name">{b.vendorCode}</h2>
+                  <h2 className="boutique-directory-card__name">{b.displayName}</h2>
                   <p className="boutique-directory-card__meta">
                     {b.count} {b.count === 1 ? "saree" : "sarees"} available →
                   </p>
@@ -183,11 +196,11 @@ export function BoutiquePage() {
       <header className="boutique-hero">
         <div className="boutique-hero__copy">
           <p className="boutique-hero__eyebrow">Verified Saree Boutique</p>
-          <h1 className="boutique-hero__title">{decodedVendor}</h1>
+          <h1 className="boutique-hero__title">{boutiqueTitle}</h1>
           <p className="boutique-hero__desc">
             {items === null
               ? "Loading collection…"
-              : `${totalCount} ${totalCount === 1 ? "saree" : "sarees"} curated by ${decodedVendor}`}
+              : `${totalCount} ${totalCount === 1 ? "saree" : "sarees"} curated by ${boutiqueTitle}`}
           </p>
         </div>
 

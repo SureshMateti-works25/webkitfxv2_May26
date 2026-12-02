@@ -30,7 +30,8 @@ public sealed record ProductCardDto(
     IReadOnlyList<ProductImageIndicatorDto> ImageIndicators,
     string? VendorCode,
     IReadOnlyList<string> SkuCodes,
-    string? ProductTypeId);
+    string? ProductTypeId,
+    string? VendorDisplayName = null);
 
 public sealed record ProductDetailDto(
     string Id,

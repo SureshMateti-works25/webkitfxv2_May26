@@ -75,7 +75,7 @@ export function CatalogGridProductCard({ product, compactAddLabel, skin = "groce
               storageKey={product.heroStorageKey}
               alt={product.titleDisplay}
               imageIndicators={product.imageIndicators}
-              vendorCode={product.vendorCode}
+              vendorCode={product.vendorDisplayName?.trim() || product.vendorCode}
               skuCodes={product.skuCodes}
             />
           </div>

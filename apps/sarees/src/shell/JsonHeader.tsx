@@ -20,7 +20,8 @@ const CURATED_COLLECTION_LINKS: { label: string; to: string; sub: string }[] = [
   { label: "Pure Handlooms", to: "/browse/handlooms", sub: "Artisan weaves" },
 ];
 
-let cachedBoutiqueCodes: string[] | null = null;
+type HeaderBoutique = { code: string; name: string };
+let cachedBoutiques: HeaderBoutique[] | null = null;
 let cachedCollections: CatalogCollectionItem[] | null = null;
 
 type JsonHeaderProps = {
@@ -66,7 +67,7 @@ export function JsonHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [openDeptId, setOpenDeptId] = useState<string | null>(null);
-  const [boutiqueCodes, setBoutiqueCodes] = useState<string[]>(() => cachedBoutiqueCodes ?? []);
+  const [boutiques, setBoutiques] = useState<HeaderBoutique[]>(() => cachedBoutiques ?? []);
   const [collections, setCollections] = useState<CatalogCollectionItem[]>(() => cachedCollections ?? []);
   const activeDept = useMemo(
     () => ENTERPRISE_SAREE_DEPARTMENTS.find((d) => d.id === openDeptId) ?? null,
@@ -127,22 +128,24 @@ export function JsonHeader({
   }, [location.pathname]);
 
   useEffect(() => {
-    if (cachedBoutiqueCodes !== null) return;
+    if (cachedBoutiques !== null) return;
     let cancelled = false;
     void listCatalogProducts({ page: 1, pageSize: 48, sort: "published_desc" })
       .then((res) => {
         if (cancelled) return;
-        const seen = new Set<string>();
-        const list: string[] = [];
+        const byCode = new Map<string, HeaderBoutique>();
         for (const item of res.items) {
           const code = item.vendorCode?.trim();
-          if (code && !seen.has(code)) {
-            seen.add(code);
-            list.push(code);
+          if (!code) continue;
+          const displayName = item.vendorDisplayName?.trim() || code;
+          const existing = byCode.get(code);
+          if (!existing || (existing.name === code && displayName !== code)) {
+            byCode.set(code, { code, name: displayName });
           }
         }
-        cachedBoutiqueCodes = list;
-        setBoutiqueCodes(list);
+        const list = Array.from(byCode.values());
+        cachedBoutiques = list;
+        setBoutiques(list);
       })
       .catch(() => {
         // Ignore transient nav fetch errors; curated links still show.
@@ -551,10 +554,10 @@ export function JsonHeader({
                       <span className="shell-subnav__dropdown-arrow" aria-hidden="true">→</span>
                     </NavLink>
                   ))}
-                  {boutiqueCodes.slice(0, 4).map((code, idx) => (
+                  {boutiques.slice(0, 4).map((b, idx) => (
                     <NavLink
-                      key={`boutique-${code}`}
-                      to={`/boutique/${encodeURIComponent(code)}`}
+                      key={`boutique-${b.code}`}
+                      to={`/boutique/${encodeURIComponent(b.code)}`}
                       className={({ isActive }) =>
                         ["shell-subnav__dropdown-item", isActive ? "shell-subnav__dropdown-item--active" : ""]
                           .filter(Boolean)
@@ -565,7 +568,7 @@ export function JsonHeader({
                       <div className="shell-subnav__dropdown-item-left">
                         <span className="shell-subnav__dropdown-num">B{idx + 1}</span>
                         <div className="shell-subnav__dropdown-item-info">
-                          <span className="shell-subnav__dropdown-item-label">{code}</span>
+                          <span className="shell-subnav__dropdown-item-label">{b.name}</span>
                           <span className="shell-subnav__dropdown-item-sub">Verified boutique</span>
                         </div>
                       </div>
@@ -574,7 +577,7 @@ export function JsonHeader({
                   ))}
                   {CURATED_COLLECTION_LINKS.slice(
                     0,
-                    Math.max(1, 6 - Math.min(6, collections.length + boutiqueCodes.length))
+                    Math.max(1, 6 - Math.min(6, collections.length + boutiques.length))
                   ).map((col, idx) => (
                     <NavLink
                       key={col.to}
@@ -671,16 +674,16 @@ export function JsonHeader({
                     {col.title}
                   </NavLink>
                 ))}
-                {boutiqueCodes.slice(0, 4).map((code) => (
+                {boutiques.slice(0, 4).map((b) => (
                   <NavLink
-                    key={`mobile-boutique-${code}`}
-                    to={`/boutique/${encodeURIComponent(code)}`}
+                    key={`mobile-boutique-${b.code}`}
+                    to={`/boutique/${encodeURIComponent(b.code)}`}
                     className={({ isActive }) =>
                       ["shell-mobile-nav__dept-link", isActive ? "shell-nav-active" : ""].filter(Boolean).join(" ")
                     }
                     onClick={() => setMobileOpen(false)}
                   >
-                    {code}
+                    {b.name}
                   </NavLink>
                 ))}
               </div>

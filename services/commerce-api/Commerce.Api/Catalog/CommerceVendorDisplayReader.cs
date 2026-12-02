@@ -38,6 +38,45 @@ public static class CommerceVendorDisplayReader
         return null;
     }
 
+    /// <summary>Extracts (BusinessName, OutletCode) from <c>PortalUser.ProfileJson</c> (vendor registration).</summary>
+    public static (string? BusinessName, string? OutletCode) ResolveFromProfile(string? profileJson)
+    {
+        if (string.IsNullOrWhiteSpace(profileJson))
+            return (null, null);
+        try
+        {
+            using var doc = JsonDocument.Parse(profileJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return (null, null);
+
+            string? businessName = null;
+            string? outletCode = null;
+
+            if (doc.RootElement.TryGetProperty("vendor", out var v) && v.ValueKind == JsonValueKind.Object)
+            {
+                if (v.TryGetProperty("registration", out var reg) && reg.ValueKind == JsonValueKind.Object)
+                {
+                    businessName ??= ReadString(reg, "businessName") ?? ReadString(reg, "displayName");
+                    outletCode ??= ReadString(reg, "outletCode") ?? ReadString(reg, "vendorCode");
+                }
+                businessName ??= ReadString(v, "businessName") ?? ReadString(v, "displayName");
+                outletCode ??= ReadString(v, "outletCode") ?? ReadString(v, "vendorCode");
+            }
+
+            businessName ??= ReadString(doc.RootElement, "businessName") ?? ReadString(doc.RootElement, "displayName");
+            outletCode ??= ReadString(doc.RootElement, "outletCode") ?? ReadString(doc.RootElement, "vendorCode");
+
+            return (
+                string.IsNullOrWhiteSpace(businessName) ? null : businessName.Trim(),
+                string.IsNullOrWhiteSpace(outletCode) ? null : outletCode.Trim()
+            );
+        }
+        catch
+        {
+            return (null, null);
+        }
+    }
+
     public static string? ResolveVendorCode(string? commerceJson, string? vendorPortalUserId)
     {
         var fromJson = TryReadFromCommerce(commerceJson);

@@ -487,6 +487,8 @@ export type CatalogProductCard = {
   imageIndicators: ProductImageIndicator[];
   /** Storefront vendor code (from commerce JSON or portal id fallback). */
   vendorCode: string | null;
+  /** Vendor business / boutique display name (from commerce JSON or vendor registration profile). */
+  vendorDisplayName?: string | null;
   /** Active SKU codes for this product. */
   skuCodes: string[];
   /** Commerce.Api `ProductTypeId` when returned on cards (e.g. `pt_saree`, `pt_grocery`). */
@@ -642,6 +644,7 @@ export function normalizeCatalogProductCard(row: Record<string, unknown>): Catal
     offerCardText: optionalStringField(row, "offerCardText", "OfferCardText"),
     imageIndicators: normalizeImageIndicators(row.imageIndicators ?? row.ImageIndicators),
     vendorCode: optionalStringField(row, "vendorCode", "VendorCode"),
+    vendorDisplayName: optionalStringField(row, "vendorDisplayName", "VendorDisplayName"),
     skuCodes: normalizeSkuCodes(row.skuCodes ?? row.SkuCodes),
     productTypeId: optionalStringField(row, "productTypeId", "ProductTypeId"),
   };
@@ -1240,6 +1243,7 @@ function normalizeVendorListItem(row: Record<string, unknown>): VendorProductLis
     offerCardText: optionalStringField(row, "offerCardText", "OfferCardText"),
     imageIndicators: normalizeImageIndicators(row.imageIndicators ?? row.ImageIndicators),
     vendorCode: optionalStringField(row, "vendorCode", "VendorCode"),
+    vendorDisplayName: optionalStringField(row, "vendorDisplayName", "VendorDisplayName"),
     skuCodes: normalizeSkuCodes(row.skuCodes ?? row.SkuCodes),
   };
 }

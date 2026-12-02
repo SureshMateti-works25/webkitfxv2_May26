@@ -182,8 +182,22 @@ public static class CatalogProductDetailAssembler
                 .FirstOrDefaultAsync(ct);
         }
 
-        var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(row.CommerceJson, row.VendorPortalUserId);
-        var vendorDisplayName = CommerceVendorDisplayReader.ResolveVendorDisplayName(row.CommerceJson);
+        (string? BusinessName, string? OutletCode) vendorProfile = default;
+        if (!string.IsNullOrWhiteSpace(row.VendorPortalUserId))
+        {
+            var profileJson = await db.PortalUsers.AsNoTracking()
+                .Where(u => u.TenantId == tenantId && u.Id == row.VendorPortalUserId)
+                .Select(u => u.ProfileJson)
+                .FirstOrDefaultAsync(ct);
+            vendorProfile = CommerceVendorDisplayReader.ResolveFromProfile(profileJson);
+        }
+
+        var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(row.CommerceJson, null)
+            ?? vendorProfile.OutletCode
+            ?? (string.IsNullOrWhiteSpace(row.VendorPortalUserId) ? null : row.VendorPortalUserId.Trim());
+        var vendorDisplayName = CommerceVendorDisplayReader.ResolveVendorDisplayName(row.CommerceJson)
+            ?? vendorProfile.BusinessName
+            ?? vendorProfile.OutletCode;
 
         var now = DateTimeOffset.UtcNow;
         var f = CommercePricingCardReader.ReadCard(row.CommerceJson);

@@ -415,6 +415,20 @@ public static class CatalogEndpoints
                 .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(x => x.SkuCode).ToList());
         }
 
+        var vendorPortalIds = rows
+            .Select(r => r.VendorPortalUserId)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id!)
+            .Distinct()
+            .ToList();
+        var vendorProfiles = vendorPortalIds.Count == 0
+            ? new Dictionary<string, (string? BusinessName, string? OutletCode)>()
+            : (await db.PortalUsers.AsNoTracking()
+                    .Where(u => u.TenantId == tenantId && vendorPortalIds.Contains(u.Id))
+                    .Select(u => new { u.Id, u.ProfileJson })
+                    .ToListAsync(ct))
+                .ToDictionary(u => u.Id, u => CommerceVendorDisplayReader.ResolveFromProfile(u.ProfileJson));
+
         var nowCard = DateTimeOffset.UtcNow;
         var items = rows.Select(r =>
         {
@@ -431,7 +445,15 @@ public static class CatalogEndpoints
                 nowCard,
                 ProductMerchandisingIndicators.DefaultCardMax,
                 compactCard: true);
-            var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(r.CommerceJson, r.VendorPortalUserId);
+            (string? BusinessName, string? OutletCode) profile = default;
+            if (!string.IsNullOrWhiteSpace(r.VendorPortalUserId))
+                vendorProfiles.TryGetValue(r.VendorPortalUserId, out profile);
+            var vendorCode = CommerceVendorDisplayReader.ResolveVendorCode(r.CommerceJson, null)
+                ?? profile.OutletCode
+                ?? (string.IsNullOrWhiteSpace(r.VendorPortalUserId) ? null : r.VendorPortalUserId.Trim());
+            var vendorDisplayName = CommerceVendorDisplayReader.ResolveVendorDisplayName(r.CommerceJson)
+                ?? profile.BusinessName
+                ?? profile.OutletCode;
             var skuCodes = skuByProduct.TryGetValue(r.Id, out var codes) ? codes : Array.Empty<string>();
             return new ProductCardDto(
                 r.Id,
@@ -448,7 +470,8 @@ public static class CatalogEndpoints
                 imageIndicators,
                 vendorCode,
                 skuCodes,
-                r.ProductTypeId);
+                r.ProductTypeId,
+                vendorDisplayName);
         }).ToList();
 
         return Results.Ok(new PagedProductsResponse(view, page, pageSize, total, items));
