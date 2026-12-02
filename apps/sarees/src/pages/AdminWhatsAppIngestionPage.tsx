@@ -232,11 +232,15 @@ export function AdminWhatsAppIngestionPage() {
     );
   }
 
+  const formatVendorDisplay = (v: CommercePortalUserDirectoryRow) => {
+    const name = v.businessName?.trim() || "";
+    const code = v.vendorCode?.trim() || "";
+    const title = name && code ? `${name} (${code})` : name || code;
+    return title ? `${title} — ${v.email}` : v.email;
+  };
+
   const vendorLabelById = new Map(
-    vendors.map((v) => [
-      v.id,
-      v.businessName?.trim() || v.vendorCode?.trim() || v.email,
-    ])
+    vendors.map((v) => [v.id, formatVendorDisplay(v)])
   );
 
   return (
@@ -317,7 +321,7 @@ export function AdminWhatsAppIngestionPage() {
               <option value="">Select vendor...</option>
               {vendors.map((v) => (
                 <option key={v.id} value={v.id}>
-                  {(v.businessName?.trim() || v.vendorCode || v.email)} ({v.email})
+                  {formatVendorDisplay(v)}
                 </option>
               ))}
             </select>

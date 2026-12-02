@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Commerce.Api.Audit;
+using Commerce.Api.Catalog;
 using Commerce.Api.Data;
 using Commerce.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -52,11 +53,17 @@ public static class AdminPortalEndpoints
         if (!string.IsNullOrEmpty(filter))
             q = q.Where(u => u.Role == filter);
 
-        var rows = await q
+        var rawRows = await q
             .OrderBy(u => u.Role)
             .ThenBy(u => u.Email)
-            .Select(u => new PortalUserDirectoryRow(u.Id, u.Email, u.Role, u.CreatedAt, u.LoginDisabled))
+            .Select(u => new { u.Id, u.Email, u.Role, u.CreatedAt, u.LoginDisabled, u.ProfileJson })
             .ToListAsync(ct);
+
+        var rows = rawRows.Select(u =>
+        {
+            var (businessName, outletCode) = CommerceVendorDisplayReader.ResolveFromProfile(u.ProfileJson);
+            return new PortalUserDirectoryRow(u.Id, u.Email, u.Role, u.CreatedAt, u.LoginDisabled, businessName, outletCode);
+        }).ToList();
 
         return Results.Ok(rows);
     }
@@ -108,10 +115,18 @@ public static class AdminPortalEndpoints
             request.HttpContext,
             ct);
 
-        return Results.Ok(new PortalUserDirectoryRow(row.Id, row.Email, row.Role, row.CreatedAt, row.LoginDisabled));
+        var (businessName, outletCode) = CommerceVendorDisplayReader.ResolveFromProfile(row.ProfileJson);
+        return Results.Ok(new PortalUserDirectoryRow(row.Id, row.Email, row.Role, row.CreatedAt, row.LoginDisabled, businessName, outletCode));
     }
 
-    private sealed record PortalUserDirectoryRow(string Id, string Email, string Role, DateTimeOffset CreatedAt, bool LoginDisabled);
+    private sealed record PortalUserDirectoryRow(
+        string Id,
+        string Email,
+        string Role,
+        DateTimeOffset CreatedAt,
+        bool LoginDisabled,
+        string? BusinessName = null,
+        string? VendorCode = null);
 
     public sealed class PatchPortalUserRequest
     {

@@ -908,15 +908,21 @@ export type CommercePortalUserDirectoryRow = {
   role: string;
   createdAt: string;
   loginDisabled: boolean;
+  businessName?: string;
+  vendorCode?: string;
 };
 
 function normalizePortalUserDirectoryRow(o: Record<string, unknown>): CommercePortalUserDirectoryRow {
+  const biz = typeof o.businessName === "string" ? o.businessName : typeof o.BusinessName === "string" ? o.BusinessName : undefined;
+  const code = typeof o.vendorCode === "string" ? o.vendorCode : typeof o.VendorCode === "string" ? o.VendorCode : undefined;
   return {
     id: String(o.id ?? o.Id ?? ""),
     email: String(o.email ?? o.Email ?? ""),
     role: String(o.role ?? o.Role ?? ""),
     createdAt: String(o.createdAt ?? o.CreatedAt ?? ""),
     loginDisabled: Boolean(o.loginDisabled ?? o.LoginDisabled ?? false),
+    businessName: biz?.trim() || undefined,
+    vendorCode: code?.trim() || undefined,
   };
 }
 
