@@ -218,9 +218,12 @@ async function startSocket(): Promise<void> {
       if (loggedOut) {
         currentQr = null;
         try {
-          fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-          fs.mkdirSync(AUTH_DIR, { recursive: true });
-          console.log("[baileys] Cleared logged-out auth_info; generating fresh QR.");
+          if (fs.existsSync(AUTH_DIR)) {
+            for (const entry of fs.readdirSync(AUTH_DIR)) {
+              fs.rmSync(path.join(AUTH_DIR, entry), { recursive: true, force: true });
+            }
+          }
+          console.log("[baileys] Cleared logged-out auth_info contents; generating fresh QR.");
         } catch (err) {
           console.error("[baileys] Failed to clear auth_info:", err);
         }
