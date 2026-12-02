@@ -97,7 +97,9 @@ async function flushBatch(batchKey: string): Promise<void> {
     form.append("files", blob, item.fileName || `media-${idx + 1}${guessExtension(item.mimeType)}`);
   });
 
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "X-Tenant-Id": process.env.TENANT_ID ?? "t1",
+  };
   if (INGEST_SECRET) {
     headers["X-WhatsApp-Ingest-Secret"] = INGEST_SECRET;
   }
