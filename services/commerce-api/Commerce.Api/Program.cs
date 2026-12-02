@@ -226,6 +226,16 @@ if (!app.Environment.IsDevelopment()
         "Storefront lookup bootstrap ensured (application_type, product_types, categories, fulfillment statuses).");
 }
 
+if (!app.Environment.IsDevelopment()
+    && string.Equals(app.Configuration["Commerce:EnsureSiteAdmin"], "true", StringComparison.OrdinalIgnoreCase))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var dbAdmin = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
+    var hasherAdmin = scope.ServiceProvider.GetRequiredService<IPasswordHasher<PortalUser>>();
+    var adminLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Commerce.Api.Bootstrap");
+    await CommerceDevDataSeeder.EnsureDevSiteAdminAsync(dbAdmin, hasherAdmin, app.Configuration, adminLogger, CancellationToken.None);
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
