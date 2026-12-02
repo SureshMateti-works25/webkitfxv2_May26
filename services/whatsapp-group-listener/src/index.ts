@@ -212,14 +212,22 @@ async function startSocket(): Promise<void> {
     } else if (connection === "close") {
       isConnected = false;
       const statusCode = (lastDisconnect?.error as Boom | undefined)?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      const loggedOut = statusCode === DisconnectReason.loggedOut;
       lastError = `Disconnected (code=${statusCode ?? "unknown"})`;
-      console.warn(`[baileys] ${lastError}. reconnect=${shouldReconnect}`);
-      if (shouldReconnect) {
-        setTimeout(() => {
-          void startSocket();
-        }, 3000);
+      console.warn(`[baileys] ${lastError}. loggedOut=${loggedOut}`);
+      if (loggedOut) {
+        currentQr = null;
+        try {
+          fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+          fs.mkdirSync(AUTH_DIR, { recursive: true });
+          console.log("[baileys] Cleared logged-out auth_info; generating fresh QR.");
+        } catch (err) {
+          console.error("[baileys] Failed to clear auth_info:", err);
+        }
       }
+      setTimeout(() => {
+        void startSocket();
+      }, 3000);
     }
   });
 
