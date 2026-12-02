@@ -1,3 +1,4 @@
+import { getAtPath } from "@webkitfxv2/core-engine";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
@@ -25,6 +26,14 @@ function formatTime(iso: string): string {
 export function AdminWhatsAppIngestionPage() {
   const { auth, getAccessToken } = useAuth();
   const token = getAccessToken();
+  const currentRole =
+    auth.status === "signedIn"
+      ? String(getAtPath(auth.payload, "session.role") ?? "").trim().toLowerCase()
+      : "";
+  const currentEmail =
+    auth.status === "signedIn"
+      ? String(getAtPath(auth.payload, "session.email") ?? "").trim()
+      : "";
 
   const [sources, setSources] = useState<WhatsAppIngestionSource[]>([]);
   const [logs, setLogs] = useState<WhatsAppIngestionLog[]>([]);
@@ -59,7 +68,7 @@ export function AdminWhatsAppIngestionPage() {
 
   const loadAll = useCallback(async () => {
     const t = getAccessToken();
-    if (!t) {
+    if (!t || currentRole !== "admin") {
       setLoading(false);
       return;
     }
@@ -88,7 +97,7 @@ export function AdminWhatsAppIngestionPage() {
     } finally {
       setLoading(false);
     }
-  }, [getAccessToken, testSourceKey, vendorPortalUserId]);
+  }, [currentRole, getAccessToken, testSourceKey, vendorPortalUserId]);
 
   useEffect(() => {
     void loadAll();
@@ -200,7 +209,25 @@ export function AdminWhatsAppIngestionPage() {
     return (
       <div className="page-shell" style={{ padding: "24px 16px" }}>
         <h1>WhatsApp Ingestion</h1>
-        <p>Please sign in as an Admin to manage WhatsApp ingestion sources.</p>
+        <p>
+          Please <Link to="/login">sign in as an Admin</Link> to manage WhatsApp ingestion sources.
+        </p>
+      </div>
+    );
+  }
+
+  if (currentRole !== "admin") {
+    return (
+      <div className="page-shell" style={{ padding: "24px 16px", maxWidth: 720, margin: "0 auto" }}>
+        <h1>WhatsApp Ingestion</h1>
+        <div style={{ padding: "14px 16px", borderRadius: 8, background: "#fef2f2", color: "#b91c1c", border: "1px solid #fecaca" }}>
+          You are currently signed in as <strong>{currentRole || "non-admin"}</strong> ({currentEmail || "unknown"}).
+          This page requires an <strong>Admin</strong> account. Please sign out from the profile menu and{" "}
+          <Link to="/login" style={{ textDecoration: "underline", color: "inherit" }}>
+            sign in with your Admin account
+          </Link>
+          .
+        </div>
       </div>
     );
   }
