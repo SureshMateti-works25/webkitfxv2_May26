@@ -87,6 +87,16 @@
           "variant": "highlight",
           "audiences": ["admin"],
           "pathPrefixes": ["/admin"]
+        },
+        {
+          "id": "promo-admin-whatsapp",
+          "title": "WhatsApp ingestion",
+          "body": "Map WhatsApp groups or senders to vendors so forwarded saree photos, videos, and prices auto-create products.",
+          "ctaLabel": "Configure ingestion",
+          "ctaHref": "/admin/whatsapp-ingestion",
+          "variant": "neutral",
+          "audiences": ["admin"],
+          "pathPrefixes": ["/admin"]
         }
       ]
     }
@@ -217,6 +227,10 @@
     "/admin/orders": [
       { "label": "Home", "path": "/" },
       { "label": "Orders", "path": null }
+    ],
+    "/admin/whatsapp-ingestion": [
+      { "label": "Home", "path": "/" },
+      { "label": "WhatsApp ingestion", "path": null }
     ],
     "/vendor/products/new": [
       { "label": "Home", "path": "/" },
