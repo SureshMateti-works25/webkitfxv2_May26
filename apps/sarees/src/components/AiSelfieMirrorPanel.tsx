@@ -5,9 +5,10 @@ import { formatCommerceApiError, tryOnSaree } from "../lib/commerceApi.js";
 export interface AiSelfieMirrorPanelProps {
   productId: string;
   productTitle: string;
+  storageKey?: string | null;
 }
 
-export function AiSelfieMirrorPanel({ productId, productTitle }: AiSelfieMirrorPanelProps) {
+export function AiSelfieMirrorPanel({ productId, productTitle, storageKey }: AiSelfieMirrorPanelProps) {
   const { getAccessToken } = useAuth();
   const [open, setOpen] = useState(false);
   const [selfieFile, setSelfieFile] = useState<File | null>(null);
@@ -31,7 +32,7 @@ export function AiSelfieMirrorPanel({ productId, productTitle }: AiSelfieMirrorP
     setGenerating(true);
     setError(null);
     try {
-      const res = await tryOnSaree(productId, selfieFile, getAccessToken());
+      const res = await tryOnSaree(productId, selfieFile, getAccessToken(), storageKey);
       setResultImageUrl(res.imageDataUrl);
     } catch (err) {
       setError(formatCommerceApiError(err));

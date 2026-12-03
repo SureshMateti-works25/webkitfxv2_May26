@@ -1991,10 +1991,12 @@ export async function runAiTagAll(
 export async function tryOnSaree(
   productId: string,
   selfieFile: File,
-  accessToken?: string | null
+  accessToken?: string | null,
+  storageKey?: string | null
 ): Promise<{ model: string; imageDataUrl: string }> {
   const form = new FormData();
   form.append("productId", productId);
+  if (storageKey) form.append("storageKey", storageKey);
   form.append("selfie", selfieFile);
   const headers: HeadersInit = {
     "X-Tenant-Id": DEFAULT_COMMERCE_TENANT_ID,

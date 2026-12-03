@@ -10,7 +10,7 @@ import {
   type SkuGalleryFacet,
 } from "../lib/commerceApi.js";
 
-export type StorefrontGallerySkuDetail = { skuId: string | null; skuCode: string | null };
+export type StorefrontGallerySkuDetail = { skuId: string | null; skuCode: string | null; storageKey?: string | null };
 
 export type ProductStorefrontWhatsappProps = {
   enabled: boolean;
@@ -475,8 +475,9 @@ function SkuMatrixProductGallery({
     onSkuSelectionChange?.({
       skuId: selectedSkuId.trim() || null,
       skuCode: selectedSkuCode?.trim() || null,
+      storageKey: mainSlide?.storageKey?.trim() || null,
     });
-  }, [onSkuSelectionChange, selectedSkuCode, selectedSkuId]);
+  }, [mainSlide?.storageKey, onSkuSelectionChange, selectedSkuCode, selectedSkuId]);
 
   const openFullViewCurrent = useCallback(() => {
     const curStorageKey = mainSlide?.storageKey?.trim();
@@ -917,18 +918,20 @@ function LegacyProductStorefrontGallery({
   };
 
   const legacySkuDetail = useMemo((): StorefrontGallerySkuDetail => {
+    const sk = mainSlide?.storageKey?.trim() || null;
     const sid = (mainSlide?.skuId ?? "").trim();
     if (sid) {
       const facet = (product.skuGalleryFacets ?? []).find((f) => f.skuId === sid);
       return {
         skuId: sid,
         skuCode: facet?.skuCode?.trim() || null,
+        storageKey: sk,
       };
     }
     const codes = (product.skuCodes ?? []).map((c) => c.trim()).filter(Boolean);
-    if (codes.length === 1) return { skuId: null, skuCode: codes[0]! };
-    return { skuId: null, skuCode: null };
-  }, [mainSlide?.skuId, product.skuCodes, product.skuGalleryFacets]);
+    if (codes.length === 1) return { skuId: null, skuCode: codes[0]!, storageKey: sk };
+    return { skuId: null, skuCode: null, storageKey: sk };
+  }, [mainSlide?.skuId, mainSlide?.storageKey, product.skuCodes, product.skuGalleryFacets]);
 
   useEffect(() => {
     onSkuSelectionChange?.(legacySkuDetail);

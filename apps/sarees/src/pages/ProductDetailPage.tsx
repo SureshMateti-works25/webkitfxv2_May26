@@ -86,9 +86,10 @@ export function ProductDetailPage() {
   const [fullViewOpen, setFullViewOpen] = useState(false);
   const [fullViewIndex, setFullViewIndex] = useState(0);
   const [fullViewSlidesOverride, setFullViewSlidesOverride] = useState<readonly { storageKey: string }[] | null>(null);
-  const [skuFocus, setSkuFocus] = useState<{ skuId: string | null; skuCode: string | null }>({
+  const [skuFocus, setSkuFocus] = useState<{ skuId: string | null; skuCode: string | null; storageKey?: string | null }>({
     skuId: null,
     skuCode: null,
+    storageKey: null,
   });
 
   const closeFullView = useCallback(() => {
@@ -373,7 +374,11 @@ export function ProductDetailPage() {
               </div>
             </div>
           ) : null}
-          <AiSelfieMirrorPanel productId={product.id} productTitle={product.titleDisplay} />
+          <AiSelfieMirrorPanel
+            productId={product.id}
+            productTitle={product.titleDisplay}
+            storageKey={skuFocus.storageKey ?? product.heroStorageKey}
+          />
           {screen.sections.includes("meta") ? (
             <>
               <div className="pdp-page__meta-section" id="pdp-about">

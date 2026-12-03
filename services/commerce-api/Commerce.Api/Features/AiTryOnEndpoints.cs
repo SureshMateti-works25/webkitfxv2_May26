@@ -43,6 +43,7 @@ public static class AiTryOnEndpoints
 
         var form = await request.ReadFormAsync(ct);
         var productId = form["productId"].ToString().Trim();
+        var requestedStorageKey = form["storageKey"].ToString().Trim();
         var selfieFile = form.Files.GetFile("selfie");
         if (string.IsNullOrWhiteSpace(productId) || selfieFile is null || selfieFile.Length == 0)
             return Results.BadRequest(new { error = "productId and selfie image are required." });
@@ -55,13 +56,24 @@ public static class AiTryOnEndpoints
         if (product is null)
             return Results.NotFound(new { error = "Product not found." });
 
-        if (string.IsNullOrWhiteSpace(product.HeroStorageKey))
+        var targetStorageKey = product.HeroStorageKey;
+        if (!string.IsNullOrWhiteSpace(requestedStorageKey))
+        {
+            var isKnownMedia = string.Equals(requestedStorageKey, product.HeroStorageKey, StringComparison.OrdinalIgnoreCase)
+                || await db.ProductMedia.AsNoTracking()
+                    .Join(db.MediaAssets.AsNoTracking(), pm => pm.MediaAssetId, ma => ma.Id, (pm, ma) => new { pm.ProductId, ma.StorageKey })
+                    .AnyAsync(x => x.ProductId == productId && x.StorageKey == requestedStorageKey, ct);
+            if (isKnownMedia)
+                targetStorageKey = requestedStorageKey;
+        }
+
+        if (string.IsNullOrWhiteSpace(targetStorageKey))
             return Results.BadRequest(new { error = "Selected saree has no primary image." });
 
         byte[] sareeBytes;
         try
         {
-            await using var sStream = await storage.OpenReadAsync(product.HeroStorageKey, ct);
+            await using var sStream = await storage.OpenReadAsync(targetStorageKey, ct);
             if (sStream is null)
                 return Results.BadRequest(new { error = "Saree image file not found in storage." });
             using var sMs = new MemoryStream();
@@ -81,8 +93,8 @@ public static class AiTryOnEndpoints
         }
 
         var selfieMime = string.IsNullOrWhiteSpace(selfieFile.ContentType) ? "image/jpeg" : selfieFile.ContentType;
-        var sareeMime = product.HeroStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
-            : product.HeroStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+        var sareeMime = targetStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+            : targetStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
             : "image/jpeg";
 
         var prompt =
