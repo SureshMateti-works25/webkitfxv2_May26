@@ -11,6 +11,7 @@ import productDetailScreen from "../config/screens/product-detail.json";
 import { getShell } from "../config/getShell.js";
 import {
   getProductEngagement,
+  recordVisitorEvent,
   trackProductView,
   formatCommerceApiError,
   resolveCatalogProductDetail,
@@ -124,7 +125,10 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     setFullViewSlidesOverride(null);
-  }, [product?.id]);
+    if (product?.id) {
+      void recordVisitorEvent({ applicationType: "sarees", productId: product.id, eventType: "view" }, getAccessToken());
+    }
+  }, [getAccessToken, product?.id]);
 
   useEffect(() => {
     if (!product) return;

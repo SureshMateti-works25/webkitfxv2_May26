@@ -1780,3 +1780,162 @@ export async function testWhatsAppIngest(
     error?: string;
   };
 }
+
+export interface PreferenceSchemaField {
+  key: string;
+  label: string;
+  type: "select" | "multi" | "text";
+  options?: Array<{ value: string; label: string }>;
+}
+
+export interface RecommendationItem {
+  productId: string;
+  slug: string;
+  title: string;
+  minPriceMinor?: number | null;
+  currency: string;
+  primaryImageUrl?: string | null;
+  score: number;
+  reasons: string[];
+}
+
+export interface ForYouResponse {
+  enabled: boolean;
+  applicationType: string;
+  hasPreferences: boolean;
+  activeOccasions: string[];
+  items: RecommendationItem[];
+}
+
+export async function getRecommendationSchema(appType = "sarees"): Promise<{
+  applicationType: string;
+  enabled: boolean;
+  schema: PreferenceSchemaField[];
+}> {
+  const res = await fetch(`${BASE}/api/v1/recommendations/config?appType=${encodeURIComponent(appType)}`, {
+    headers: commerceJsonHeaders(),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as {
+    applicationType: string;
+    enabled: boolean;
+    schema: PreferenceSchemaField[];
+  };
+}
+
+export async function getVisitorPreferences(
+  accessToken: string,
+  appType = "sarees"
+): Promise<{
+  applicationType: string;
+  preferences: Record<string, string | string[]>;
+  dislikes: string[];
+  updatedAt?: string | null;
+}> {
+  const res = await fetch(`${BASE}/api/v1/visitor/preferences?appType=${encodeURIComponent(appType)}`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as {
+    applicationType: string;
+    preferences: Record<string, string | string[]>;
+    dislikes: string[];
+    updatedAt?: string | null;
+  };
+}
+
+export async function saveVisitorPreferences(
+  accessToken: string,
+  payload: {
+    applicationType?: string;
+    preferences: Record<string, string | string[]>;
+    dislikes?: string[];
+  }
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/v1/visitor/preferences`, {
+    method: "PUT",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify({
+      applicationType: payload.applicationType ?? "sarees",
+      preferences: payload.preferences,
+      dislikes: payload.dislikes ?? [],
+    }),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+}
+
+export async function recordVisitorEvent(
+  payload: {
+    applicationType?: string;
+    productId: string;
+    eventType: "view" | "like" | "dislike" | "cart" | "purchase";
+    visitorKey?: string;
+    region?: string;
+  },
+  accessToken?: string | null
+): Promise<void> {
+  const headers = accessToken ? commerceAuthorizedHeaders(accessToken) : commerceJsonHeaders();
+  await fetch(`${BASE}/api/v1/visitor/events`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      applicationType: payload.applicationType ?? "sarees",
+      productId: payload.productId,
+      eventType: payload.eventType,
+      visitorKey: payload.visitorKey,
+      region: payload.region,
+    }),
+  }).catch(() => undefined);
+}
+
+export async function getForYouRecommendations(
+  params?: { appType?: string; visitorKey?: string; region?: string; limit?: number },
+  accessToken?: string | null
+): Promise<ForYouResponse> {
+  const qs = new URLSearchParams();
+  if (params?.appType) qs.set("appType", params.appType);
+  if (params?.visitorKey) qs.set("visitorKey", params.visitorKey);
+  if (params?.region) qs.set("region", params.region);
+  if (params?.limit) qs.set("limit", String(params.limit));
+  const headers = accessToken ? commerceAuthorizedHeaders(accessToken) : commerceJsonHeaders();
+  const res = await fetch(`${BASE}/api/v1/recommendations/for-you?${qs.toString()}`, { headers });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as ForYouResponse;
+}
+
+export async function getAdminRecommendationConfig(
+  accessToken: string,
+  appType = "sarees"
+): Promise<{
+  id: string;
+  applicationType: string;
+  enabled: boolean;
+  schemaJson: string;
+  rulesJson: string;
+  updatedAt: string;
+}> {
+  const res = await fetch(`${BASE}/api/v1/admin/recommendations/config?appType=${encodeURIComponent(appType)}`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as {
+    id: string;
+    applicationType: string;
+    enabled: boolean;
+    schemaJson: string;
+    rulesJson: string;
+    updatedAt: string;
+  };
+}
+
+export async function saveAdminRecommendationConfig(
+  accessToken: string,
+  body: { applicationType: string; enabled: boolean; schemaJson: string; rulesJson: string }
+): Promise<void> {
+  const res = await fetch(`${BASE}/api/v1/admin/recommendations/config`, {
+    method: "PUT",
+    headers: commerceAuthorizedHeaders(accessToken),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+}

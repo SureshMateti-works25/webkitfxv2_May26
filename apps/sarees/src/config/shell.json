@@ -142,6 +142,7 @@
     "profileMenu": {
       "shopper": [
         { "label": "Profile", "path": "/account/profile" },
+        { "label": "My Style & Preferences", "path": "/account/preferences" },
         { "label": "My favourites", "path": "/favourites" },
         { "label": "Recent orders", "path": "/orders" },
         { "label": "Track order", "path": "/orders/track" }
@@ -159,7 +160,8 @@
         { "label": "Orders", "path": "/admin/orders" },
         { "label": "Admin lookups mgt", "path": "/admin/lookups" },
         { "label": "Storefront sponsored ads", "path": "/admin/storefront-ads" },
-        { "label": "WhatsApp ingestion", "path": "/admin/whatsapp-ingestion" }
+        { "label": "WhatsApp ingestion", "path": "/admin/whatsapp-ingestion" },
+        { "label": "Recommendations & AI", "path": "/admin/recommendations" }
       ]
     },
     "menu": [

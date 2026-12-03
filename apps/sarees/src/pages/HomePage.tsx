@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { KoskiiHomePage } from "./KoskiiHomePage.js";
+import { PickedForYouSection } from "../components/PickedForYouSection.js";
 
 const SIGNIN_NOTICES: Record<string, string> = {
   "vendor-submitted":
@@ -42,6 +43,7 @@ export function HomePage() {
         </div>
       ) : null}
       <KoskiiHomePage />
+      <PickedForYouSection />
     </div>
   );
 }

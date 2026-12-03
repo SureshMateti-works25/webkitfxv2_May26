@@ -29,6 +29,8 @@ import { LookupAdminPage } from "./pages/LookupAdminPage.js";
 import { StorefrontSponsoredAdsAdminPage } from "./pages/StorefrontSponsoredAdsAdminPage.js";
 import { AdminPortalUsersPage } from "./pages/AdminPortalUsersPage.js";
 import { AdminWhatsAppIngestionPage } from "./pages/AdminWhatsAppIngestionPage.js";
+import { AdminRecommendationsPage } from "./pages/AdminRecommendationsPage.js";
+import { VisitorPreferencesPage } from "./pages/VisitorPreferencesPage.js";
 import { BoutiquePage } from "./pages/BoutiquePage.js";
 import { SearchPage } from "./pages/SearchPage.js";
 import { DevApiPing } from "./dev/DevApiPing.js";
@@ -64,6 +66,7 @@ export function App() {
               <Route path="/settings" element={<StoreInfoPage />} />
               <Route path="/settings/notifications" element={<StoreInfoPage />} />
               <Route path="/account/profile" element={<ProfilePage />} />
+              <Route path="/account/preferences" element={<VisitorPreferencesPage />} />
               <Route path="/vendor/products" element={<VendorProductsPage />} />
               <Route path="/vendor/products/:productId/storefront" element={<VendorProductStorefrontPage />} />
               <Route path="/vendor/products/:productId" element={<VendorProductEditPage />} />
@@ -73,6 +76,7 @@ export function App() {
               <Route path="/admin/shoppers" element={<AdminPortalUsersPage directory="shoppers" />} />
               <Route path="/admin/orders" element={<AdminOrdersPage />} />
               <Route path="/admin/whatsapp-ingestion" element={<AdminWhatsAppIngestionPage />} />
+              <Route path="/admin/recommendations" element={<AdminRecommendationsPage />} />
               <Route path="/favourites" element={<FavouritesPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route path="/orders/track" element={<OrderTrackingPage />} />

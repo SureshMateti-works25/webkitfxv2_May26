@@ -30,6 +30,9 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
     public DbSet<ShopperCartLine> ShopperCartLines => Set<ShopperCartLine>();
     public DbSet<WhatsAppIngestionSource> WhatsAppIngestionSources => Set<WhatsAppIngestionSource>();
     public DbSet<WhatsAppIngestionLog> WhatsAppIngestionLogs => Set<WhatsAppIngestionLog>();
+    public DbSet<RecommendationConfig> RecommendationConfigs => Set<RecommendationConfig>();
+    public DbSet<VisitorPreference> VisitorPreferences => Set<VisitorPreference>();
+    public DbSet<VisitorActivityEvent> VisitorActivityEvents => Set<VisitorActivityEvent>();
     public DbSet<ShopperProductView> ShopperProductViews => Set<ShopperProductView>();
     public DbSet<StorefrontOrder> StorefrontOrders => Set<StorefrontOrder>();
     public DbSet<StorefrontOrderLine> StorefrontOrderLines => Set<StorefrontOrderLine>();
@@ -448,6 +451,43 @@ public sealed class CommerceDbContext(DbContextOptions<CommerceDbContext> option
             e.Property(x => x.ParsedTitle).HasMaxLength(512);
             e.Property(x => x.ErrorMessage).HasMaxLength(1024);
             e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+        });
+
+        modelBuilder.Entity<RecommendationConfig>(e =>
+        {
+            e.ToTable("recommendation_configs");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.TenantId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ApplicationType).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.ApplicationType }).IsUnique();
+        });
+
+        modelBuilder.Entity<VisitorPreference>(e =>
+        {
+            e.ToTable("visitor_preferences");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.TenantId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.PortalUserId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ApplicationType).HasMaxLength(64).IsRequired();
+            e.HasIndex(x => new { x.TenantId, x.PortalUserId, x.ApplicationType }).IsUnique();
+        });
+
+        modelBuilder.Entity<VisitorActivityEvent>(e =>
+        {
+            e.ToTable("visitor_activity_events");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasMaxLength(64);
+            e.Property(x => x.TenantId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.PortalUserId).HasMaxLength(64);
+            e.Property(x => x.VisitorKey).HasMaxLength(96);
+            e.Property(x => x.ApplicationType).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ProductId).HasMaxLength(64).IsRequired();
+            e.Property(x => x.EventType).HasMaxLength(32).IsRequired();
+            e.Property(x => x.Region).HasMaxLength(64);
+            e.HasIndex(x => new { x.TenantId, x.ApplicationType, x.CreatedAt });
+            e.HasIndex(x => new { x.TenantId, x.PortalUserId, x.CreatedAt });
         });
     }
 }
