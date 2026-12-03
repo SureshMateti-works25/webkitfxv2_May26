@@ -1987,3 +1987,24 @@ export async function runAiTagAll(
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
   return (await res.json()) as { provider: string; processed: number; totalChecked: number };
 }
+
+export async function tryOnSaree(
+  productId: string,
+  selfieFile: File,
+  accessToken?: string | null
+): Promise<{ model: string; imageDataUrl: string }> {
+  const form = new FormData();
+  form.append("productId", productId);
+  form.append("selfie", selfieFile);
+  const headers: HeadersInit = {
+    "X-Tenant-Id": DEFAULT_COMMERCE_TENANT_ID,
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+  };
+  const res = await fetch(`${BASE}/api/v1/recommendations/try-on`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as { model: string; imageDataUrl: string };
+}

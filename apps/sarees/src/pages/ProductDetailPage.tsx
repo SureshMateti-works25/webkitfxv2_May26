@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
 import { AddToCartButton } from "../components/AddToCartButton.js";
+import { AiSelfieMirrorPanel } from "../components/AiSelfieMirrorPanel.js";
 import { ProductDescriptionAndSpecs } from "../components/ProductDescriptionAndSpecs.js";
 import { ProductStorefrontGallery, type ProductStorefrontWhatsappProps } from "../components/ProductStorefrontGallery.js";
 import { ProductImageFullView } from "../components/ProductImageFullView.js";
@@ -372,6 +373,7 @@ export function ProductDetailPage() {
               </div>
             </div>
           ) : null}
+          <AiSelfieMirrorPanel productId={product.id} productTitle={product.titleDisplay} />
           {screen.sections.includes("meta") ? (
             <>
               <div className="pdp-page__meta-section" id="pdp-about">

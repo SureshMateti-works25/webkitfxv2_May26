@@ -1,0 +1,179 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Commerce.Api.Audit;
+using Commerce.Api.Data;
+using Commerce.Api.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using WebkitFx.Platform.Media;
+using WebkitFx.Platform.Tenancy;
+
+namespace Commerce.Api.Features;
+
+public static class AiTryOnEndpoints
+{
+    private const string Tag = "ai-try-on";
+
+    public static void MapAiTryOnV1(this WebApplication app)
+    {
+        app.MapPost("/api/v1/recommendations/try-on", TryOnSaree)
+            .DisableAntiforgery()
+            .WithTags(Tag);
+    }
+
+    private static async Task<IResult> TryOnSaree(
+        HttpRequest request,
+        IConfiguration config,
+        ITenantContext tenantContext,
+        CommerceDbContext db,
+        IMediaStorage storage,
+        AuditLogWriter audit,
+        CancellationToken ct)
+    {
+        var tenantFail = await TenantGate.RequireTenantAsync(request.HttpContext, tenantContext, audit, ct);
+        if (tenantFail is not null) return tenantFail;
+        var tenantId = request.ResolveTenantId(tenantContext)!;
+
+        var apiKey = (config["AI:GeminiApiKey"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(apiKey))
+            return Results.BadRequest(new { error = "GEMINI_API_KEY is not configured on Commerce.Api." });
+
+        if (!request.HasFormContentType)
+            return Results.BadRequest(new { error = "multipart/form-data required." });
+
+        var form = await request.ReadFormAsync(ct);
+        var productId = form["productId"].ToString().Trim();
+        var selfieFile = form.Files.GetFile("selfie");
+        if (string.IsNullOrWhiteSpace(productId) || selfieFile is null || selfieFile.Length == 0)
+            return Results.BadRequest(new { error = "productId and selfie image are required." });
+
+        if (selfieFile.Length > 10 * 1024 * 1024)
+            return Results.BadRequest(new { error = "Selfie image must be under 10 MB." });
+
+        var product = await db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == productId && p.TenantId == tenantId, ct);
+        if (product is null)
+            return Results.NotFound(new { error = "Product not found." });
+
+        if (string.IsNullOrWhiteSpace(product.HeroStorageKey))
+            return Results.BadRequest(new { error = "Selected saree has no primary image." });
+
+        byte[] sareeBytes;
+        try
+        {
+            await using var sStream = await storage.OpenReadAsync(product.HeroStorageKey, ct);
+            if (sStream is null)
+                return Results.BadRequest(new { error = "Saree image file not found in storage." });
+            using var sMs = new MemoryStream();
+            await sStream.CopyToAsync(sMs, ct);
+            sareeBytes = sMs.ToArray();
+        }
+        catch
+        {
+            return Results.BadRequest(new { error = "Could not read saree image from storage." });
+        }
+
+        byte[] selfieBytes;
+        using (var uMs = new MemoryStream((int)selfieFile.Length))
+        {
+            await selfieFile.CopyToAsync(uMs, ct);
+            selfieBytes = uMs.ToArray();
+        }
+
+        var selfieMime = string.IsNullOrWhiteSpace(selfieFile.ContentType) ? "image/jpeg" : selfieFile.ContentType;
+        var sareeMime = product.HeroStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+            : product.HeroStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+            : "image/jpeg";
+
+        var prompt =
+            $"Virtual saree try-on: Dress the person in the first image in the exact saree shown in the second image ({product.TitleDisplay}). " +
+            "Preserve the person's exact face, skin tone, hair, pose, body proportions, and background unchanged. " +
+            "Drape the saree realistically in a classic Indian Nivi drape matching the exact fabric texture, color, border, pallu, and motifs from the second image. " +
+            "Output a single photorealistic full-length portrait.";
+
+        var models = new[] { "gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation" };
+        string? lastError = null;
+
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        foreach (var model in models)
+        {
+            var payload = new JsonObject
+            {
+                ["contents"] = new JsonArray
+                {
+                    new JsonObject
+                    {
+                        ["parts"] = new JsonArray
+                        {
+                            new JsonObject { ["text"] = prompt },
+                            new JsonObject
+                            {
+                                ["inlineData"] = new JsonObject
+                                {
+                                    ["mimeType"] = selfieMime,
+                                    ["data"] = Convert.ToBase64String(selfieBytes)
+                                }
+                            },
+                            new JsonObject
+                            {
+                                ["inlineData"] = new JsonObject
+                                {
+                                    ["mimeType"] = sareeMime,
+                                    ["data"] = Convert.ToBase64String(sareeBytes)
+                                }
+                            }
+                        }
+                    }
+                },
+                ["generationConfig"] = new JsonObject
+                {
+                    ["responseModalities"] = new JsonArray("TEXT", "IMAGE")
+                }
+            };
+
+            var url = $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+            try
+            {
+                using var res = await client.PostAsync(
+                    url,
+                    new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"),
+                    ct);
+                var bodyText = await res.Content.ReadAsStringAsync(ct);
+                if (!res.IsSuccessStatusCode)
+                {
+                    lastError = $"Gemini ({model}) returned {(int)res.StatusCode}: {bodyText[..Math.Min(300, bodyText.Length)]}";
+                    continue;
+                }
+
+                using var doc = JsonDocument.Parse(bodyText);
+                if (doc.RootElement.TryGetProperty("candidates", out var candidates) && candidates.GetArrayLength() > 0)
+                {
+                    var parts = candidates[0].GetProperty("content").GetProperty("parts");
+                    foreach (var part in parts.EnumerateArray())
+                    {
+                        if (part.TryGetProperty("inlineData", out var inlineData))
+                        {
+                            var mime = inlineData.TryGetProperty("mimeType", out var mEl) ? mEl.GetString() ?? "image/png" : "image/png";
+                            var b64 = inlineData.TryGetProperty("data", out var dEl) ? dEl.GetString() : null;
+                            if (!string.IsNullOrWhiteSpace(b64))
+                            {
+                                return Results.Ok(new
+                                {
+                                    model,
+                                    imageDataUrl = $"data:{mime};base64,{b64}"
+                                });
+                            }
+                        }
+                    }
+                }
+                lastError = $"Gemini ({model}) did not return an image.";
+            }
+            catch (Exception ex)
+            {
+                lastError = ex.Message;
+            }
+        }
+
+        return Results.Json(new { error = lastError ?? "AI try-on image generation failed." }, statusCode: 502);
+    }
+}
