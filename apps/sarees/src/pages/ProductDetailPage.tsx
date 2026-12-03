@@ -73,7 +73,7 @@ function offerTypeLabel(offerType: string | null | undefined): string | null {
 export function ProductDetailPage() {
   const { productSlug, productKey } = useParams<{ productSlug?: string; productKey?: string }>();
   const navigate = useNavigate();
-  const { auth } = useAuth();
+  const { auth, getAccessToken } = useAuth();
   const shell = getShell();
   const rawKey = productSlug ?? productKey ?? "";
   const key = rawKey ? safeDecodePathParam(rawKey) : "";
