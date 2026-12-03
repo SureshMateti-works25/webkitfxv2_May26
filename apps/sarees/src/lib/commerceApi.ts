@@ -1963,3 +1963,27 @@ export async function saveAdminRecommendationConfig(
   });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
 }
+
+export async function getAiTaggerStatus(accessToken: string): Promise<{
+  provider: string;
+  totalActive: number;
+  taggedCount: number;
+}> {
+  const res = await fetch(`${BASE}/api/v1/admin/recommendations/ai-status`, {
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as { provider: string; totalActive: number; taggedCount: number };
+}
+
+export async function runAiTagAll(
+  accessToken: string,
+  force = false
+): Promise<{ provider: string; processed: number; totalChecked: number }> {
+  const res = await fetch(`${BASE}/api/v1/admin/recommendations/ai-tag-all?force=${force ? "true" : "false"}`, {
+    method: "POST",
+    headers: commerceAuthorizedHeaders(accessToken),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as { provider: string; processed: number; totalChecked: number };
+}

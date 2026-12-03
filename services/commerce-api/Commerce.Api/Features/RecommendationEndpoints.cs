@@ -7,6 +7,7 @@ using Commerce.Api.Data;
 using Commerce.Api.Entities;
 using Commerce.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using WebkitFx.Platform.Media;
 using WebkitFx.Platform.Tenancy;
 
 namespace Commerce.Api.Features;
@@ -44,6 +45,14 @@ public static class RecommendationEndpoints
             .WithTags(Tag);
 
         app.MapPost("/api/v1/recommendations/stylist-query", HandleStylistQuery)
+            .WithTags(Tag);
+
+        app.MapGet("/api/v1/admin/recommendations/ai-status", GetAiTaggerStatus)
+            .RequireAuthorization(AdminPolicy)
+            .WithTags(Tag);
+
+        app.MapPost("/api/v1/admin/recommendations/ai-tag-all", AiTagAllProducts)
+            .RequireAuthorization(AdminPolicy)
             .WithTags(Tag);
     }
 
@@ -790,6 +799,99 @@ public static class RecommendationEndpoints
             query = rawQuery,
             summary = summaryParts.Count > 0 ? $"Showing matches for {string.Join(" · ", summaryParts)}" : "Showing curated matches",
             items
+        });
+    }
+
+    private static async Task<IResult> GetAiTaggerStatus(
+        HttpRequest request,
+        IConfiguration config,
+        ITenantContext tenantContext,
+        CommerceDbContext db,
+        AuditLogWriter audit,
+        CancellationToken ct)
+    {
+        var tenantFail = await TenantGate.RequireTenantAsync(request.HttpContext, tenantContext, audit, ct);
+        if (tenantFail is not null) return tenantFail;
+        var tenantId = request.ResolveTenantId(tenantContext)!;
+
+        var activeProducts = await db.Products.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.Status == "active")
+            .Select(p => p.CommerceJson)
+            .ToListAsync(ct);
+
+        var taggedCount = activeProducts.Count(j => !string.IsNullOrWhiteSpace(j) && j.Contains("\"aiTags\"", StringComparison.Ordinal));
+        return Results.Ok(new
+        {
+            provider = AiVisionTagger.GetProviderName(config),
+            totalActive = activeProducts.Count,
+            taggedCount
+        });
+    }
+
+    private static async Task<IResult> AiTagAllProducts(
+        bool? force,
+        HttpRequest request,
+        IConfiguration config,
+        ITenantContext tenantContext,
+        CommerceDbContext db,
+        IMediaStorage storage,
+        AuditLogWriter audit,
+        CancellationToken ct)
+    {
+        var tenantFail = await TenantGate.RequireTenantAsync(request.HttpContext, tenantContext, audit, ct);
+        if (tenantFail is not null) return tenantFail;
+        var tenantId = request.ResolveTenantId(tenantContext)!;
+
+        var products = await db.Products
+            .Where(p => p.TenantId == tenantId && p.Status == "active")
+            .OrderByDescending(p => p.PublishedAt)
+            .Take(100)
+            .ToListAsync(ct);
+
+        var retagAll = force == true;
+        var taggedNow = 0;
+        var provider = AiVisionTagger.GetProviderName(config);
+
+        foreach (var p in products)
+        {
+            if (!retagAll && !string.IsNullOrWhiteSpace(p.CommerceJson) && p.CommerceJson.Contains("\"aiTags\"", StringComparison.Ordinal))
+                continue;
+
+            byte[]? imageBytes = null;
+            string? mimeType = null;
+            if (!string.IsNullOrWhiteSpace(p.HeroStorageKey) && provider != "heuristic")
+            {
+                try
+                {
+                    await using var stream = await storage.OpenReadAsync(p.HeroStorageKey, ct);
+                    if (stream is not null)
+                    {
+                        using var ms = new MemoryStream();
+                        await stream.CopyToAsync(ms, ct);
+                        imageBytes = ms.ToArray();
+                        mimeType = p.HeroStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+                            : p.HeroStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+                            : "image/jpeg";
+                    }
+                }
+                catch
+                {
+                    // Continue with text-only tagging if media stream unavailable
+                }
+            }
+
+            await AiVisionTagger.EnrichProductAsync(p, imageBytes, mimeType, config, ct);
+            taggedNow++;
+        }
+
+        if (taggedNow > 0)
+            await db.SaveChangesAsync(ct);
+
+        return Results.Ok(new
+        {
+            provider,
+            processed = taggedNow,
+            totalChecked = products.Count
         });
     }
 

@@ -5,6 +5,8 @@ import { useAuth } from "../auth/AuthContext.js";
 import {
   formatCommerceApiError,
   getAdminRecommendationConfig,
+  getAiTaggerStatus,
+  runAiTagAll,
   saveAdminRecommendationConfig,
 } from "../lib/commerceApi.js";
 
@@ -24,6 +26,8 @@ export function AdminRecommendationsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [aiStatus, setAiStatus] = useState<{ provider: string; totalActive: number; taggedCount: number } | null>(null);
+  const [tagging, setTagging] = useState(false);
 
   const loadConfig = useCallback(async () => {
     const t = getAccessToken();
@@ -34,7 +38,11 @@ export function AdminRecommendationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const cfg = await getAdminRecommendationConfig(t, appType);
+      const [cfg, ai] = await Promise.all([
+        getAdminRecommendationConfig(t, appType),
+        getAiTaggerStatus(t),
+      ]);
+      setAiStatus(ai);
       setEnabled(cfg.enabled);
       try {
         setSchemaJson(JSON.stringify(JSON.parse(cfg.schemaJson), null, 2));
@@ -81,6 +89,24 @@ export function AdminRecommendationsPage() {
     }
   }
 
+  async function handleRunAiTag(force: boolean) {
+    const t = getAccessToken();
+    if (!t) return;
+    setTagging(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await runAiTagAll(t, force);
+      setNotice(`AI Tagger (${res.provider}) enriched ${res.processed} of ${res.totalChecked} active products.`);
+      const ai = await getAiTaggerStatus(t);
+      setAiStatus(ai);
+    } catch (err) {
+      setError(formatCommerceApiError(err));
+    } finally {
+      setTagging(false);
+    }
+  }
+
   if (auth.status !== "signedIn" || !token || currentRole !== "admin") {
     return (
       <div className="page-shell" style={{ padding: "24px 16px", maxWidth: 720, margin: "0 auto" }}>
@@ -109,6 +135,44 @@ export function AdminRecommendationsPage() {
           {notice}
         </div>
       )}
+
+      <section
+        style={{
+          background: "#fffbeb",
+          border: "1px solid #fde68a",
+          borderRadius: 10,
+          padding: 16,
+          marginBottom: 20,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div>
+          <strong style={{ fontSize: 15, color: "#78350f" }}>AI Vision Auto-Tagger</strong>
+          <div style={{ fontSize: 13, color: "#92400e", marginTop: 4 }}>
+            Active Engine:{" "}
+            <strong>
+              {aiStatus?.provider === "gemini"
+                ? "Gemini 2.0 Flash Vision"
+                : aiStatus?.provider === "openai"
+                  ? "OpenAI GPT-4o-mini Vision"
+                  : "Built-in Heuristic (set GEMINI_API_KEY or OPENAI_API_KEY on Railway for Vision)"}
+            </strong>
+            {aiStatus ? ` · ${aiStatus.taggedCount} / ${aiStatus.totalActive} active products tagged` : ""}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className="btn btn-primary" disabled={tagging} onClick={() => void handleRunAiTag(false)}>
+            {tagging ? "Tagging..." : "AI Tag Untagged Products"}
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={tagging} onClick={() => void handleRunAiTag(true)}>
+            Re-tag All
+          </button>
+        </div>
+      </section>
 
       <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14 }}>

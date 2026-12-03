@@ -332,10 +332,12 @@ public static class WhatsAppIngestionEndpoints
                     using var scope = scopeFactory.CreateScope();
                     var db = scope.ServiceProvider.GetRequiredService<CommerceDbContext>();
                     var storage = scope.ServiceProvider.GetRequiredService<IMediaStorage>();
+                    var scopedConfig = scope.ServiceProvider.GetRequiredService<IConfiguration>();
                     var combinedText = string.Join("\n", ready.Texts);
                     await ProcessIngestionBatchAsync(
                         db,
                         storage,
+                        scopedConfig,
                         ready.TenantId,
                         "direct_sender",
                         ready.SenderPhone,
@@ -422,7 +424,7 @@ public static class WhatsAppIngestionEndpoints
         }
 
         var (ok, productId, slug, error) = await ProcessIngestionBatchAsync(
-            db, storage, tenantId, sourceType, sourceKey, senderPhone, text, media, ct);
+            db, storage, config, tenantId, sourceType, sourceKey, senderPhone, text, media, ct);
 
         if (!ok)
             return Results.BadRequest(new { error = error ?? "WhatsApp ingestion failed." });
@@ -433,6 +435,7 @@ public static class WhatsAppIngestionEndpoints
     private static async Task<(bool Ok, string? ProductId, string? Slug, string? Error)> ProcessIngestionBatchAsync(
         CommerceDbContext db,
         IMediaStorage storage,
+        IConfiguration config,
         string tenantId,
         string sourceType,
         string sourceKey,
@@ -562,6 +565,14 @@ public static class WhatsAppIngestionEndpoints
             Currency = "INR"
         };
         db.Products.Add(product);
+
+        var firstImage = media.FirstOrDefault(m => !m.ContentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase));
+        await AiVisionTagger.EnrichProductAsync(
+            product,
+            firstImage.Bytes,
+            firstImage.ContentType,
+            config,
+            ct);
 
         if (!string.IsNullOrWhiteSpace(categoryId))
         {
