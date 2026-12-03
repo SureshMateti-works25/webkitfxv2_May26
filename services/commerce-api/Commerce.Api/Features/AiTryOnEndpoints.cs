@@ -86,15 +86,16 @@ public static class AiTryOnEndpoints
             : "image/jpeg";
 
         var prompt =
-            $"Virtual saree try-on: Dress the person in the first image in the exact saree shown in the second image ({product.TitleDisplay}). " +
-            "Preserve the person's exact face, skin tone, hair, pose, body proportions, and background unchanged. " +
-            "Drape the saree realistically in a classic Indian Nivi drape matching the exact fabric texture, color, border, pallu, and motifs from the second image. " +
-            "Output a single photorealistic full-length portrait.";
+            $"TASK: Virtual Saree Try-On (Outfit Replacement). " +
+            $"Completely replace the clothing worn by the person in Image 1 with a full traditional Indian Nivi-draped saree made from the exact saree shown in Image 2 ({product.TitleDisplay}). " +
+            "You MUST change her outfit: remove her current dress/top/bottoms and dress her in the saree from Image 2, including a matching blouse, neat waist-to-ankle front pleats, and the decorative pallu draped over her left shoulder. " +
+            "Match the exact saree color, fabric texture, border pattern, motifs, and pallu design from Image 2. " +
+            "Keep only her face, hair, skin tone, pose, and background from Image 1. Output a single photorealistic full-length image.";
 
         var models = new[]
         {
-            "gemini-2.5-flash-image",
             "gemini-3.1-flash-image",
+            "gemini-2.5-flash-image",
             "gemini-3.1-flash-lite-image",
             "gemini-3-pro-image"
         };
@@ -113,6 +114,7 @@ public static class AiTryOnEndpoints
                         ["parts"] = new JsonArray
                         {
                             new JsonObject { ["text"] = prompt },
+                            new JsonObject { ["text"] = "Image 1 (Person whose outfit must be replaced):" },
                             new JsonObject
                             {
                                 ["inlineData"] = new JsonObject
@@ -121,6 +123,7 @@ public static class AiTryOnEndpoints
                                     ["data"] = Convert.ToBase64String(selfieBytes)
                                 }
                             },
+                            new JsonObject { ["text"] = "Image 2 (Target saree to drape onto the person):" },
                             new JsonObject
                             {
                                 ["inlineData"] = new JsonObject
@@ -134,7 +137,7 @@ public static class AiTryOnEndpoints
                 },
                 ["generationConfig"] = new JsonObject
                 {
-                    ["responseModalities"] = new JsonArray("TEXT", "IMAGE")
+                    ["responseModalities"] = new JsonArray("IMAGE")
                 }
             };
 
