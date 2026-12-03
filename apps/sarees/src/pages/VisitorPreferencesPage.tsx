@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import { analyzeSkinToneFromImage, type SkinToneAnalysis } from "../lib/skinToneAnalyzer.js";
 import {
   formatCommerceApiError,
   getForYouRecommendations,
@@ -31,6 +32,10 @@ export function VisitorPreferencesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [skinFile, setSkinFile] = useState<File | null>(null);
+  const [skinPreviewUrl, setSkinPreviewUrl] = useState<string | null>(null);
+  const [skinAnalysis, setSkinAnalysis] = useState<SkinToneAnalysis | null>(null);
+  const [analyzingSkin, setAnalyzingSkin] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -65,6 +70,38 @@ export function VisitorPreferencesPage() {
       const next = curr.includes(value) ? curr.filter((v) => v !== value) : [...curr, value];
       return { ...prev, [key]: next };
     });
+  }
+
+  async function runSkinAnalysis(file: File, samplePoint?: { xNorm: number; yNorm: number }) {
+    setAnalyzingSkin(true);
+    setError(null);
+    try {
+      const result = await analyzeSkinToneFromImage(file, samplePoint);
+      setSkinAnalysis(result);
+      setPrefs((p) => ({ ...p, skinTone: result.skinTone }));
+      setNotice(`Detected ${result.label} (${result.undertone}) on-device. Click "Save My Preferences" to apply.`);
+    } catch (err) {
+      setError(formatCommerceApiError(err));
+    } finally {
+      setAnalyzingSkin(false);
+    }
+  }
+
+  function handleSkinPhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (skinPreviewUrl) URL.revokeObjectURL(skinPreviewUrl);
+    setSkinFile(file);
+    setSkinPreviewUrl(URL.createObjectURL(file));
+    void runSkinAnalysis(file);
+  }
+
+  function handlePreviewTap(e: MouseEvent<HTMLImageElement>) {
+    if (!skinFile) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xNorm = Math.max(0.05, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+    const yNorm = Math.max(0.05, Math.min(0.95, (e.clientY - rect.top) / rect.height));
+    void runSkinAnalysis(skinFile, { xNorm, yNorm });
   }
 
   async function handleSave(e: FormEvent) {
@@ -124,7 +161,96 @@ export function VisitorPreferencesPage() {
       {loading ? (
         <p>Loading your style profile...</p>
       ) : (
-        <form
+        <>
+          <section
+            style={{
+              background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
+              border: "1px solid #fde68a",
+              borderRadius: 12,
+              padding: 16,
+              marginBottom: 18,
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 16,
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <div style={{ flex: "1 1 280px" }}>
+              <div style={{ fontWeight: 700, fontSize: 15, color: "#78350f" }}>
+                On-Device AI Skin Tone &amp; Undertone Analyzer
+              </div>
+              <p style={{ margin: "4px 0 10px", fontSize: 13, color: "#92400e" }}>
+                Upload a selfie or arm photo — analyzed 100% locally in your browser (never uploaded) to detect your undertone and flattering saree colors.
+              </p>
+              <label
+                style={{
+                  display: "inline-block",
+                  padding: "8px 14px",
+                  borderRadius: 8,
+                  background: "#7c2d12",
+                  color: "#fff",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {analyzingSkin ? "Analyzing..." : "Detect from Selfie / Photo"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="user"
+                  onChange={handleSkinPhotoChange}
+                  style={{ display: "none" }}
+                />
+              </label>
+            </div>
+
+            {skinPreviewUrl && (
+              <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                <img
+                  src={skinPreviewUrl}
+                  alt="Tap cheek or forehead to sample"
+                  title="Tap cheek or wrist to re-sample"
+                  onClick={handlePreviewTap}
+                  style={{
+                    width: 84,
+                    height: 84,
+                    objectFit: "cover",
+                    borderRadius: 10,
+                    border: "2px solid #b45309",
+                    cursor: "crosshair",
+                  }}
+                />
+                {skinAnalysis && (
+                  <div style={{ fontSize: 13 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}>
+                      <span
+                        style={{
+                          width: 18,
+                          height: 18,
+                          borderRadius: "50%",
+                          background: skinAnalysis.swatchHex,
+                          border: "1px solid #78350f",
+                          display: "inline-block",
+                        }}
+                      />
+                      <span>{skinAnalysis.label}</span>
+                    </div>
+                    <div style={{ color: "#78350f", marginTop: 2 }}>Undertone: {skinAnalysis.undertone}</div>
+                    <div style={{ color: "#92400e", marginTop: 4 }}>
+                      Best colors: {skinAnalysis.recommendedColors.join(", ")}
+                    </div>
+                    <div style={{ fontSize: 11, color: "#a16207", marginTop: 2 }}>
+                      Tip: tap your cheek or wrist on the thumbnail to fine-tune.
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <form
           onSubmit={(e) => void handleSave(e)}
           style={{
             background: "var(--surface-card, #fff)",
@@ -211,6 +337,7 @@ export function VisitorPreferencesPage() {
             </button>
           </div>
         </form>
+        </>
       )}
 
       {forYou && forYou.items.length > 0 && (

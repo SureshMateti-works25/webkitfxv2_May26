@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Commerce.Api.Audit;
 using Commerce.Api.Data;
 using Commerce.Api.Entities;
@@ -40,6 +41,9 @@ public static class RecommendationEndpoints
             .WithTags(Tag);
 
         app.MapGet("/api/v1/recommendations/for-you", GetForYouRecommendations)
+            .WithTags(Tag);
+
+        app.MapPost("/api/v1/recommendations/stylist-query", HandleStylistQuery)
             .WithTags(Tag);
     }
 
@@ -621,6 +625,171 @@ public static class RecommendationEndpoints
             hasPreferences,
             activeOccasions = activeOccasions.Select(o => o.Name).ToList(),
             items = top
+        });
+    }
+
+    public sealed class StylistQueryRequest
+    {
+        public string? ApplicationType { get; set; }
+        public string? Query { get; set; }
+        public int? Limit { get; set; }
+    }
+
+    private static readonly HashSet<string> StylistStopWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "show", "me", "find", "a", "an", "the", "for", "with", "and", "or", "in", "on", "to", "of",
+        "under", "below", "less", "than", "above", "over", "between", "rs", "inr", "rupees", "price",
+        "saree", "sarees", "please", "want", "need", "looking", "good", "best", "nice", "wear"
+    };
+
+    private static async Task<IResult> HandleStylistQuery(
+        StylistQueryRequest body,
+        HttpRequest request,
+        ClaimsPrincipal user,
+        ITenantContext tenantContext,
+        CommerceDbContext db,
+        AuditLogWriter audit,
+        CancellationToken ct)
+    {
+        var tenantFail = await TenantGate.RequireTenantAsync(request.HttpContext, tenantContext, audit, ct);
+        if (tenantFail is not null) return tenantFail;
+        var tenantId = request.ResolveTenantId(tenantContext)!;
+
+        var rawQuery = (body.Query ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(rawQuery))
+            return Results.BadRequest(new { error = "query_required" });
+
+        var normApp = NormalizeAppType(body.ApplicationType);
+        var take = Math.Clamp(body.Limit ?? 12, 1, 30);
+        var cfg = await GetOrSeedConfigAsync(db, tenantId, normApp, ct);
+
+        long? minPriceMinor = null;
+        long? maxPriceMinor = null;
+
+        var betweenMatch = Regex.Match(rawQuery, @"(?:between|from)\s*(?:rs\.?|₹|inr)?\s*(\d[\d,]*)\s*(?:and|to|-)\s*(?:rs\.?|₹|inr)?\s*(\d[\d,]*)", RegexOptions.IgnoreCase);
+        if (betweenMatch.Success)
+        {
+            if (long.TryParse(betweenMatch.Groups[1].Value.Replace(",", ""), out var lo)) minPriceMinor = lo * 100;
+            if (long.TryParse(betweenMatch.Groups[2].Value.Replace(",", ""), out var hi)) maxPriceMinor = hi * 100;
+        }
+        else
+        {
+            var underMatch = Regex.Match(rawQuery, @"(?:under|below|upto|up to|max|less than)\s*(?:rs\.?|₹|inr)?\s*(\d[\d,]*)", RegexOptions.IgnoreCase);
+            if (underMatch.Success && long.TryParse(underMatch.Groups[1].Value.Replace(",", ""), out var hi))
+                maxPriceMinor = hi * 100;
+
+            var aboveMatch = Regex.Match(rawQuery, @"(?:above|over|min|more than)\s*(?:rs\.?|₹|inr)?\s*(\d[\d,]*)", RegexOptions.IgnoreCase);
+            if (aboveMatch.Success && long.TryParse(aboveMatch.Groups[1].Value.Replace(",", ""), out var lo))
+                minPriceMinor = lo * 100;
+        }
+
+        var tokens = Regex.Matches(rawQuery.ToLowerInvariant(), @"[a-z]{3,}")
+            .Select(m => m.Value)
+            .Where(t => !StylistStopWords.Contains(t))
+            .Distinct()
+            .ToList();
+
+        var userId = ActorId(user);
+        VisitorPreference? prefRow = null;
+        if (!string.IsNullOrWhiteSpace(userId))
+        {
+            prefRow = await db.VisitorPreferences.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.PortalUserId == userId && x.ApplicationType == normApp, ct);
+        }
+
+        var prefs = ParseStringMap(prefRow?.PreferencesJson);
+        var dislikes = new HashSet<string>(ParseStringArray(prefRow?.DislikesJson), StringComparer.OrdinalIgnoreCase);
+        var dislikedKeywords = GetPrefList(prefs, "dislikedColors")
+            .Concat(GetPrefList(prefs, "dislikedFabrics"))
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .ToList();
+
+        using var rulesDoc = JsonDocument.Parse(string.IsNullOrWhiteSpace(cfg.RulesJson) ? "{}" : cfg.RulesJson);
+        var skinColors = ResolveRuleKeywords(rulesDoc.RootElement, "skinToneColors", GetPrefFirst(prefs, "skinTone"));
+
+        var products = await db.Products.AsNoTracking()
+            .Where(p => p.TenantId == tenantId && p.Status == "active")
+            .OrderByDescending(p => p.PublishedAt)
+            .Take(300)
+            .ToListAsync(ct);
+
+        var productCategories = await db.ProductCategories.AsNoTracking()
+            .Where(pc => products.Select(p => p.Id).Contains(pc.ProductId))
+            .Join(db.LookupValues.AsNoTracking(), pc => pc.CategoryId, lv => lv.Id, (pc, lv) => new { pc.ProductId, lv.Label })
+            .ToListAsync(ct);
+
+        var catsByProduct = productCategories
+            .GroupBy(x => x.ProductId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Label).ToList(), StringComparer.OrdinalIgnoreCase);
+
+        var scored = new List<(Product Product, double Score, List<string> Reasons)>();
+        foreach (var p in products)
+        {
+            if (dislikes.Contains(p.Id)) continue;
+            if (maxPriceMinor.HasValue && p.MinPriceMinor.HasValue && p.MinPriceMinor.Value > maxPriceMinor.Value) continue;
+            if (minPriceMinor.HasValue && p.MinPriceMinor.HasValue && p.MinPriceMinor.Value < minPriceMinor.Value) continue;
+
+            var catNames = catsByProduct.TryGetValue(p.Id, out var cs) ? cs : [];
+            var haystack = $"{p.TitleDisplay} {p.SearchText} {string.Join(' ', catNames)} {p.CommerceJson}".ToLowerInvariant();
+            if (dislikedKeywords.Any(bad => haystack.Contains(bad.ToLowerInvariant()))) continue;
+
+            double score = 0;
+            var matchedTokens = new List<string>();
+            foreach (var tok in tokens)
+            {
+                if (haystack.Contains(tok))
+                {
+                    score += 25;
+                    matchedTokens.Add(tok);
+                }
+            }
+
+            if (tokens.Count > 0 && matchedTokens.Count == 0)
+                continue;
+
+            var reasons = new List<string>();
+            if (matchedTokens.Count > 0)
+                reasons.Add($"Matches: {string.Join(", ", matchedTokens.Take(3))}");
+            if (maxPriceMinor.HasValue && p.MinPriceMinor.HasValue)
+                reasons.Add($"Within ₹{maxPriceMinor.Value / 100:N0}");
+            if (skinColors.Any(c => haystack.Contains(c)))
+            {
+                score += 15;
+                reasons.Add("Flatters your skin tone");
+            }
+
+            scored.Add((p, score + 1, reasons.Distinct().Take(3).ToList()));
+        }
+
+        var items = scored
+            .OrderByDescending(x => x.Score)
+            .ThenByDescending(x => x.Product.PublishedAt)
+            .Take(take)
+            .Select(x => new
+            {
+                productId = x.Product.Id,
+                slug = x.Product.Slug,
+                title = x.Product.TitleDisplay,
+                minPriceMinor = x.Product.MinPriceMinor,
+                currency = x.Product.Currency ?? "INR",
+                primaryImageUrl = string.IsNullOrWhiteSpace(x.Product.HeroStorageKey)
+                    ? null
+                    : $"/media/{x.Product.HeroStorageKey.TrimStart('/')}",
+                score = Math.Round(x.Score, 1),
+                reasons = x.Reasons
+            })
+            .ToList();
+
+        var summaryParts = new List<string>();
+        if (tokens.Count > 0) summaryParts.Add($"style/keywords: {string.Join(", ", tokens)}");
+        if (minPriceMinor.HasValue) summaryParts.Add($"min ₹{minPriceMinor.Value / 100:N0}");
+        if (maxPriceMinor.HasValue) summaryParts.Add($"under ₹{maxPriceMinor.Value / 100:N0}");
+
+        return Results.Ok(new
+        {
+            query = rawQuery,
+            summary = summaryParts.Count > 0 ? $"Showing matches for {string.Join(" · ", summaryParts)}" : "Showing curated matches",
+            items
         });
     }
 

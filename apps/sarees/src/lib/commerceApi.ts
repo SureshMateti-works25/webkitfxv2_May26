@@ -1907,6 +1907,26 @@ export async function getForYouRecommendations(
   return (await res.json()) as ForYouResponse;
 }
 
+export async function askStyleFinder(
+  payload: { applicationType?: string; query: string; limit?: number },
+  accessToken?: string | null
+): Promise<{ query: string; summary: string; items: RecommendationItem[] }> {
+  const headers: HeadersInit = accessToken
+    ? commerceAuthorizedHeaders(accessToken)
+    : { ...commerceTenantHeaders(), "Content-Type": "application/json" };
+  const res = await fetch(`${BASE}/api/v1/recommendations/stylist-query`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      applicationType: payload.applicationType ?? "sarees",
+      query: payload.query,
+      limit: payload.limit ?? 8,
+    }),
+  });
+  if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
+  return (await res.json()) as { query: string; summary: string; items: RecommendationItem[] };
+}
+
 export async function getAdminRecommendationConfig(
   accessToken: string,
   appType = "sarees"
