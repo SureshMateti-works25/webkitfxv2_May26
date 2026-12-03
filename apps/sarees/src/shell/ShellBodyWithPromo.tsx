@@ -9,6 +9,7 @@ import {
 } from "../lib/commerceApi.js";
 import { PromotionSidebar } from "./PromotionSidebar.js";
 import { SponsoredVendorRail } from "./SponsoredVendorRail.js";
+import { StylistRailWidget } from "../components/StylistRailWidget.js";
 
 /**
  * Main outlet + embedded offers column (desktop) / in-flow collapsible offers (mobile).
@@ -43,7 +44,7 @@ export function ShellBodyWithPromo() {
   }, []);
 
   const sponsorResolved = sponsored !== undefined;
-  const twoCol = promoCards.length > 0 || (sponsorResolved && sponsored.length > 0);
+  const twoCol = true;
   const rail = edge?.promotionRail;
   const showPromoBlock = promoCards.length > 0 && !!rail;
   const showSponsorBlock = sponsorResolved && sponsored.length > 0;
@@ -53,28 +54,27 @@ export function ShellBodyWithPromo() {
       <main className="shell-body">
         <Outlet />
       </main>
-      {twoCol ? (
-        <aside
-          className={`shell-promo-aside${showPromoBlock && showSponsorBlock ? " shell-promo-aside--stack" : ""}`}
-          aria-label="Offers and sponsored catalogue"
-        >
-          {showPromoBlock && rail ? (
-            <PromotionSidebar
-              wrapAside={false}
-              panelTitle={rail.title ?? "Offers"}
-              summaryLabel={rail.mobileToggleLabel ?? rail.title ?? "Offers"}
-              cards={promoCards}
-            />
-          ) : null}
-          {showSponsorBlock && sponsored && sponsored.length > 0 ? (
-            <SponsoredVendorRail
-              items={sponsored}
-              panelTitle="Sponsored picks"
-              mobileSummary="Sponsored picks"
-            />
-          ) : null}
-        </aside>
-      ) : null}
+      <aside
+        className={`shell-promo-aside${showPromoBlock || showSponsorBlock ? " shell-promo-aside--stack" : ""}`}
+        aria-label="Saree stylist, offers and sponsored catalogue"
+      >
+        <StylistRailWidget />
+        {showPromoBlock && rail ? (
+          <PromotionSidebar
+            wrapAside={false}
+            panelTitle={rail.title ?? "Offers"}
+            summaryLabel={rail.mobileToggleLabel ?? rail.title ?? "Offers"}
+            cards={promoCards}
+          />
+        ) : null}
+        {showSponsorBlock && sponsored && sponsored.length > 0 ? (
+          <SponsoredVendorRail
+            items={sponsored}
+            panelTitle="Sponsored picks"
+            mobileSummary="Sponsored picks"
+          />
+        ) : null}
+      </aside>
     </div>
   );
 }
