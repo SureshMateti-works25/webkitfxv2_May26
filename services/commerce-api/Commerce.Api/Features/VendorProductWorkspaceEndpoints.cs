@@ -7,6 +7,7 @@ using Commerce.Api.Data;
 using Commerce.Api.Entities;
 using Commerce.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using WebkitFx.Platform.Media;
 using WebkitFx.Platform.Tenancy;
 
 namespace Commerce.Api.Features;
@@ -50,6 +51,8 @@ public static class VendorProductWorkspaceEndpoints
         ClaimsPrincipal user,
         ITenantContext tenantContext,
         CommerceDbContext db,
+        IMediaStorage storage,
+        IConfiguration config,
         AuditLogWriter audit,
         CancellationToken ct)
     {
@@ -185,6 +188,8 @@ public static class VendorProductWorkspaceEndpoints
         ClaimsPrincipal user,
         ITenantContext tenantContext,
         CommerceDbContext db,
+        IMediaStorage storage,
+        IConfiguration config,
         AuditLogWriter audit,
         CancellationToken ct)
     {
@@ -402,6 +407,36 @@ public static class VendorProductWorkspaceEndpoints
             }
         }
 
+        if (product.Status == "active")
+        {
+            var provider = AiVisionTagger.GetProviderName(config);
+            var alreadyTagged = !string.IsNullOrWhiteSpace(product.CommerceJson)
+                && product.CommerceJson.Contains($"\"provider\":\"{provider}\"", StringComparison.Ordinal);
+            if (!alreadyTagged)
+            {
+                byte[]? imageBytes = null;
+                string? mimeType = null;
+                if (!string.IsNullOrWhiteSpace(product.HeroStorageKey) && provider != "heuristic")
+                {
+                    try
+                    {
+                        await using var stream = await storage.OpenReadAsync(product.HeroStorageKey, ct);
+                        if (stream is not null)
+                        {
+                            using var ms = new MemoryStream();
+                            await stream.CopyToAsync(ms, ct);
+                            imageBytes = ms.ToArray();
+                            mimeType = product.HeroStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+                                : product.HeroStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+                                : "image/jpeg";
+                        }
+                    }
+                    catch { /* fallback to text-only if stream fails */ }
+                }
+                await AiVisionTagger.EnrichProductAsync(product, imageBytes, mimeType, config, ct);
+            }
+        }
+
         try
         {
             await db.SaveChangesAsync(ct);
@@ -461,6 +496,8 @@ public static class VendorProductWorkspaceEndpoints
         ClaimsPrincipal user,
         ITenantContext tenantContext,
         CommerceDbContext db,
+        IMediaStorage storage,
+        IConfiguration config,
         AuditLogWriter audit,
         CancellationToken ct)
     {
@@ -495,6 +532,36 @@ public static class VendorProductWorkspaceEndpoints
         db.ProductMedia.Remove(row);
         product.HeroStorageKey = PickHeroStorageKeyFromMediaRows(
             remaining.Select(r => (r.Role, r.StorageKey)).ToList());
+
+        if (product.Status == "active")
+        {
+            var provider = AiVisionTagger.GetProviderName(config);
+            var alreadyTagged = !string.IsNullOrWhiteSpace(product.CommerceJson)
+                && product.CommerceJson.Contains($"\"provider\":\"{provider}\"", StringComparison.Ordinal);
+            if (!alreadyTagged)
+            {
+                byte[]? imageBytes = null;
+                string? mimeType = null;
+                if (!string.IsNullOrWhiteSpace(product.HeroStorageKey) && provider != "heuristic")
+                {
+                    try
+                    {
+                        await using var stream = await storage.OpenReadAsync(product.HeroStorageKey, ct);
+                        if (stream is not null)
+                        {
+                            using var ms = new MemoryStream();
+                            await stream.CopyToAsync(ms, ct);
+                            imageBytes = ms.ToArray();
+                            mimeType = product.HeroStorageKey.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png"
+                                : product.HeroStorageKey.EndsWith(".webp", StringComparison.OrdinalIgnoreCase) ? "image/webp"
+                                : "image/jpeg";
+                        }
+                    }
+                    catch { /* fallback to text-only if stream fails */ }
+                }
+                await AiVisionTagger.EnrichProductAsync(product, imageBytes, mimeType, config, ct);
+            }
+        }
 
         try
         {
@@ -637,6 +704,8 @@ public static class VendorProductWorkspaceEndpoints
         HttpRequest request,
         ITenantContext tenantContext,
         CommerceDbContext db,
+        IMediaStorage storage,
+        IConfiguration config,
         AuditLogWriter audit,
         CancellationToken ct)
     {
