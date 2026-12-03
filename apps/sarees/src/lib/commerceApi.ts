@@ -1813,7 +1813,7 @@ export async function getRecommendationSchema(appType = "sarees"): Promise<{
   schema: PreferenceSchemaField[];
 }> {
   const res = await fetch(`${BASE}/api/v1/recommendations/config?appType=${encodeURIComponent(appType)}`, {
-    headers: commerceJsonHeaders(),
+    headers: commerceTenantHeaders(),
   });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
   return (await res.json()) as {
@@ -1874,7 +1874,9 @@ export async function recordVisitorEvent(
   },
   accessToken?: string | null
 ): Promise<void> {
-  const headers = accessToken ? commerceAuthorizedHeaders(accessToken) : commerceJsonHeaders();
+  const headers: HeadersInit = accessToken
+    ? commerceAuthorizedHeaders(accessToken)
+    : { ...commerceTenantHeaders(), "Content-Type": "application/json" };
   await fetch(`${BASE}/api/v1/visitor/events`, {
     method: "POST",
     headers,
@@ -1897,7 +1899,9 @@ export async function getForYouRecommendations(
   if (params?.visitorKey) qs.set("visitorKey", params.visitorKey);
   if (params?.region) qs.set("region", params.region);
   if (params?.limit) qs.set("limit", String(params.limit));
-  const headers = accessToken ? commerceAuthorizedHeaders(accessToken) : commerceJsonHeaders();
+  const headers: HeadersInit = accessToken
+    ? commerceAuthorizedHeaders(accessToken)
+    : { ...commerceTenantHeaders(), "Content-Type": "application/json" };
   const res = await fetch(`${BASE}/api/v1/recommendations/for-you?${qs.toString()}`, { headers });
   if (!res.ok) throw new Error(await readCommerceErrorMessage(res));
   return (await res.json()) as ForYouResponse;
