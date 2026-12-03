@@ -91,8 +91,15 @@ public static class AiTryOnEndpoints
             "Drape the saree realistically in a classic Indian Nivi drape matching the exact fabric texture, color, border, pallu, and motifs from the second image. " +
             "Output a single photorealistic full-length portrait.";
 
-        var models = new[] { "gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation" };
+        var models = new[]
+        {
+            "gemini-2.5-flash-image",
+            "gemini-3.1-flash-image",
+            "gemini-3.1-flash-lite-image",
+            "gemini-3-pro-image"
+        };
         string? lastError = null;
+        var saw429 = false;
 
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         foreach (var model in models)
@@ -141,6 +148,7 @@ public static class AiTryOnEndpoints
                 var bodyText = await res.Content.ReadAsStringAsync(ct);
                 if (!res.IsSuccessStatusCode)
                 {
+                    if ((int)res.StatusCode == 429) saw429 = true;
                     lastError = $"Gemini ({model}) returned {(int)res.StatusCode}: {bodyText[..Math.Min(300, bodyText.Length)]}";
                     continue;
                 }
@@ -172,6 +180,14 @@ public static class AiTryOnEndpoints
             {
                 lastError = ex.Message;
             }
+        }
+
+        if (saw429)
+        {
+            return Results.Json(new
+            {
+                error = "Gemini image generation quota exceeded (429 Too Many Requests). On Google AI Studio's free tier, image-generation models have 0/restricted quota — enable billing on your Gemini API project in Google AI Studio (aistudio.google.com) to use AI Selfie Mirror."
+            }, statusCode: 429);
         }
 
         return Results.Json(new { error = lastError ?? "AI try-on image generation failed." }, statusCode: 502);
